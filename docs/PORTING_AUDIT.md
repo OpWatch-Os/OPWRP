@@ -65,6 +65,18 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
   partition SHA-256 matched stock recovery again (stock recovery restored itself
   after the Wear OS boot).
 
+## OPWRP v0.1.0 second hardware field test (unlocked A.165)
+
+- The 120 s idle failsafe automatically rebooted into Wear OS; pressing the
+  crown cancelled the countdown.
+- Fastbootd, bootloader, stock recovery and INFO all worked.
+- ADB sideload connected, but stock recovery UI text was clipped on both sides
+  of the round screen. Package installation was not reported/tested.
+- `adb shell` crashed `adbd` with the same `Could not set SELinux context for
+subprocess` error as stock recovery.
+- POWER OFF booted the watch back up while it was on the charging dock; off-dock
+  power-off was not tested.
+
 ## Recovery image / ABI / AVB
 
 - OPW3 recovery partition is 71,303,168 bytes. EDL recovery is Android boot
@@ -131,7 +143,8 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
   it cannot race minadbd.
 - Stock fastbootd has an init service and configfs function; OPWRP requests
   `none`, then `fastboot`, allowing those existing init property handlers to
-  detach ADB and start fastbootd. Live behavior remains unverified.
+  detach ADB and start fastbootd. This was field-confirmed on an unlocked A.165
+  unit; bootloader and stock recovery handoff also worked.
 
 The packer drops update animation frames `loop00003.png` through
 `loop00090.png` to fit below the measured footer boundary. It retains the first

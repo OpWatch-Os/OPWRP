@@ -24,36 +24,36 @@ recovery port or its images on any other watch model.
 
 ## At a glance
 
-| Item               | Value                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| Device             | OnePlus Watch 3 `OPWWE251`                                                                            |
-| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                              |
-| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                           |
-| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                            |
-| Kernel             | ARM64 `5.15.185` on A.165                                                                             |
-| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                |
-| Status             | **Basic hardware test passed on one unlocked A.165 unit; ADB shell, fastbootd and sideload untested** |
-| Mounted partitions | Single-slot / non-A/B                                                                                 |
+| Item               | Value                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Device             | OnePlus Watch 3 `OPWWE251`                                                                                      |
+| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                                        |
+| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                                     |
+| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                                      |
+| Kernel             | ARM64 `5.15.185` on A.165                                                                                       |
+| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                          |
+| Status             | **Field-tested on unlocked A.165; known issues: ADB shell crash, clipped stock sideload UI, power-off on dock** |
+| Mounted partitions | Single-slot / non-A/B                                                                                           |
 
 ## Estimated chances (engineering estimates, not measurements)
 
 Assuming: **unlocked bootloader**, flashing **only `recovery`**, and a verified
 stock A.165 recovery restore available via fastboot.
 
-| Goal                                        |                                                                   Estimate |
-| ------------------------------------------- | -------------------------------------------------------------------------: |
-| `fastboot flash recovery` succeeds          |                                                 **~99% (field-confirmed)** |
-| Bootloader accepts image (stale AVB footer) | **95%+ on unlocked — field-confirmed with OPWRP v0.1.0 on unlocked A.165** |
-| Recovery boots to the menu                  |                                         **~90–95% (field-confirmed once)** |
-| Menu visible on 466×466 display             |                                            **~90% (field-confirmed once)** |
-| Buttons + crown work                        |                                **~90% (crown navigation field-confirmed)** |
-| Working menu: screen + controls             |                                         **~85–90% (field-confirmed once)** |
-| ADB enumerates                              |                          **~85–95% (field-confirmed: 18d1:d001 recovery)** |
-| ADB is authorized                           |                                                                 **25–40%** |
-| Fastbootd works                             |                                                                 **50–70%** |
-| End-to-end sideload works                   |                                                                 **45–60%** |
-| Full OPWRP on first try                     |                                                                 **30–45%** |
-| Full OPWRP after one log/iteration          |                                                                 **60–80%** |
+| Goal                                        |                                                                                          Estimate |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------: |
+| `fastboot flash recovery` succeeds          |                                                                        **~99% (field-confirmed)** |
+| Bootloader accepts image (stale AVB footer) |                        **95%+ on unlocked — field-confirmed with OPWRP v0.1.0 on unlocked A.165** |
+| Recovery boots to the menu                  |                                                                **~90–95% (field-confirmed once)** |
+| Menu visible on 466×466 display             |                                                                   **~90% (field-confirmed once)** |
+| Buttons + crown work                        |                                                       **~90% (crown navigation field-confirmed)** |
+| Working menu: screen + controls             |                                                                **~85–90% (field-confirmed once)** |
+| ADB enumerates                              |                                                 **~85–95% (field-confirmed: 18d1:d001 recovery)** |
+| ADB is authorized                           |                                                                                        **25–40%** |
+| Fastbootd works                             |                                                                               **field-confirmed** |
+| End-to-end sideload works                   | **handoff + ADB connection field-confirmed; stock UI text clipped; package install not reported** |
+| Full OPWRP on first try                     |                                                                                        **50–65%** |
+| Full OPWRP after one log/iteration          |                                                                                        **60–80%** |
 
 | Brick risk                                          |    Estimate |
 | --------------------------------------------------- | ----------: |
@@ -188,11 +188,12 @@ use the host-compiled real renderer fallback.
 ## First hardware try (unlocked + sacrificial unit only)
 
 > [!CAUTION]
-> **Basic boot/menu tested on one unlocked A.165 unit; advanced features
-> (ADB shell, fastbootd, sideload) still untested.** Do not flash the primary
-> watch until a stock recovery restore has been demonstrated on the same unlocked
-> unit. `fastboot boot` is unsupported by this bootloader, and there are no
-> volume keys for a fallback fastboot menu.
+> **Field-tested on one unlocked A.165 unit; known issues remain: ADB shell
+> crashes `adbd`, stock sideload UI text is clipped, and POWER OFF on the
+> charging dock boots the watch back up. Do not flash the primary watch until a
+> stock recovery restore has been demonstrated on the same unlocked unit.
+> `fastboot boot` is unsupported by this bootloader, and there are no volume
+> keys for a fallback fastboot menu.**
 
 Check/make a stock A.165 backup first, then:
 
@@ -232,6 +233,21 @@ subprocess`; USB enumeration does not imply a usable shell.
 > were not tested. `vendor_flash_recovery` ran for 29.6 s, exited 0 and restored
 > stock recovery (SHA-256 matches stock).
 
+> [!NOTE]
+> **OPWRP v0.1.0 second field test (unlocked OPWWE251, A.165):**
+>
+> - 120 s idle failsafe worked and automatically rebooted into Wear OS; pressing
+>   the crown cancels the countdown.
+> - Fastbootd, bootloader, stock recovery and INFO all worked.
+> - ADB sideload connected, but the stock recovery UI text is clipped on both
+>   sides of the round screen.
+> - `adb shell` still crashes `adbd` with the same SELinux context error as stock
+>   recovery.
+> - POWER OFF rebooted the watch when it was on the charging dock; off-dock
+>   power-off was not tested.
+>
+> See `docs/PORTING_AUDIT.md` for the detailed field report.
+
 The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
 not guaranteed for every image. Do not flash on a locked bootloader.
 
@@ -257,6 +273,21 @@ docs/
   QEMU_CAPTURE.md       QEMU limitations and local ARM32 capture command
   SHA256SUMS.txt        hashes of current local build outputs
 ```
+
+## Known issues from hardware testing
+
+- **ADB shell crashes `adbd`** with `Could not set SELinux context for subprocess`
+  in both stock recovery and OPWRP's recovery environment; USB enumeration works
+  (`18d1:d001`), but shell access is not reliable.
+- **Sideload UI text clipping:** ADB sideload connects, but text from the stock
+  recovery UI is cut off on both sides of the round screen. This is in the stock
+  recovery UI path, not the OPWRP menu renderer.
+- **POWER OFF on charging dock:** the watch boots back up when POWER OFF is used
+  while sitting on the charging dock. Off-dock behavior is unverified.
+- **AVB footer is stale** after ramdisk modification. Unlocked A.165 field tests
+  accepted it; locked bootloaders remain unsupported.
+- **Custom recovery is not persistent:** `vendor_flash_recovery` restores stock
+  recovery after a Wear OS boot.
 
 ## Safety behavior and limits
 
