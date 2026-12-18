@@ -32,6 +32,28 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
 0 is therefore consistent with the verified live layout and does not touch the
 `0x80c0` marker.
 
+## Field report from unlocked A.165 (2026-12-15)
+
+- A modified recovery image with the stock AVB footer untouched (stale digest)
+  was accepted and booted by an unlocked `OPWWE251` A.165 unit. The tested image
+  used a ramdisk from a Magisk 31.1 patched `init_boot`, not OPWRP itself; boot
+  brought up Wear OS with working root. This confirms unlocked-bootloader
+  tolerance of a stale recovery footer on at least one A.165 unit; it does not
+  verify OPWRP's recovery menu, display, input or USB behavior.
+- After booting Wear OS, the recovery partition SHA-256 matched the stock
+  recovery hash without a manual restore. This is consistent with
+  `vendor_flash_recovery` restoring stock recovery on Android boot (the local
+  A.127 vendor dump contains `vendor_flash_recovery` and
+  `/vendor/bin/install-recovery.sh`). Manual fastboot restore remains
+  unconfirmed by this report; expect a custom recovery may not survive one
+  Wear OS boot unless the vendor restore path is disabled/overridden.
+- Stock recovery enumerated in `adb devices`, but `adb shell id -u` crashed
+  `adbd` with `Could not set SELinux context for subprocess`. A visible ADB
+  device in stock recovery does not mean `adb shell` is usable; do not rely on
+  shell logs in stock recovery.
+- The reporter had not yet tested OPWRP. The hardware acceptance and recovery
+  content status of the OPWRP image itself remain untested.
+
 ## Recovery image / ABI / AVB
 
 - OPW3 recovery partition is 71,303,168 bytes. EDL recovery is Android boot

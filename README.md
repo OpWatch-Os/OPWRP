@@ -40,20 +40,20 @@ recovery port or its images on any other watch model.
 Assuming: **unlocked bootloader**, flashing **only `recovery`**, and a verified
 stock A.165 recovery restore available via fastboot.
 
-| Goal                                        |               Estimate |
-| ------------------------------------------- | ---------------------: |
-| `fastboot flash recovery` succeeds          |             **98–99%** |
-| Bootloader accepts image (stale AVB footer) |             **85–95%** |
-| Recovery boots to the menu                  |             **80–90%** |
-| Menu visible on 466×466 display             |             **75–85%** |
-| Buttons + crown work                        | **85–95%** conditional |
-| Working menu: screen + controls             |             **65–80%** |
-| ADB enumerates                              |             **70–85%** |
-| ADB is authorized                           |             **25–40%** |
-| Fastbootd works                             |             **50–70%** |
-| End-to-end sideload works                   |             **45–60%** |
-| Full OPWRP on first try                     |             **20–35%** |
-| Full OPWRP after one log/iteration          |             **60–80%** |
+| Goal                                        |                                                                                                   Estimate |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------: |
+| `fastboot flash recovery` succeeds          |                                                                                                 **98–99%** |
+| Bootloader accepts image (stale AVB footer) | **95%+ on unlocked — field-confirmed once with a different modified recovery; OPWRP image still untested** |
+| Recovery boots to the menu                  |                                                                                                 **80–90%** |
+| Menu visible on 466×466 display             |                                                                                                 **75–85%** |
+| Buttons + crown work                        |                                                                                     **85–95%** conditional |
+| Working menu: screen + controls             |                                                                                                 **65–80%** |
+| ADB enumerates                              |                                                                                                 **70–85%** |
+| ADB is authorized                           |                                                                                                 **25–40%** |
+| Fastbootd works                             |                                                                                                 **50–70%** |
+| End-to-end sideload works                   |                                                                                                 **45–60%** |
+| Full OPWRP on first try                     |                                                                                                 **20–35%** |
+| Full OPWRP after one log/iteration          |                                                                                                 **60–80%** |
 
 | Brick risk                                          |    Estimate |
 | --------------------------------------------------- | ----------: |
@@ -226,8 +226,18 @@ The verified A.165 stock recovery SHA-256 is:
 a0659108a5f96cb175dfac2e9287c7785015e3963f53de8523e075e7ea09ff4e
 ```
 
+> [!NOTE]
+> **Field report (unlocked OPWWE251, A.165, 2026-12-15):** a modified recovery image
+> with the stock AVB footer left untouched (stale digest) was accepted by the
+> unlocked bootloader. The test used a Magisk 31.1 patched-init_boot ramdisk, not
+> OPWRP itself. The same report observed the recovery partition returning to the
+> stock SHA-256 after booting Wear OS without a manual reflash, consistent with
+> `vendor_flash_recovery` restoring stock recovery on Android boot. `adb shell`
+> in stock recovery crashed `adbd` with `Could not set SELinux context for
+subprocess`; USB enumeration does not imply a usable shell.
+
 The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
-not guaranteed. Do not flash on a locked bootloader.
+not guaranteed for every image. Do not flash on a locked bootloader.
 
 ## Repository layout
 

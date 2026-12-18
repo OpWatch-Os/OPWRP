@@ -57,6 +57,14 @@ existing hashes exactly. `misc.img` (1 MiB) has all-zero first 2,048 bytes
 (empty BCB command at offset 0) and a single five-byte OEM marker at offset
 `0x80c0` (`0x01` + `"roms"`), outside the BCB. Do not overwrite `0x80c0`.
 
+An unlocked A.165 field report confirmed a modified recovery image with a stale
+stock AVB footer booted successfully (using a Magisk-patched `init_boot`
+ramdisk, not OPWRP). The same report found the stock recovery hash restored
+after a Wear OS boot without manual flashing, and `adb shell id -u` crashing
+`adbd` with `Could not set SELinux context for subprocess` despite `adb devices`
+enumeration. Treat `adb shell` as unreliable in stock recovery and do not assume
+a custom recovery persists across a Wear OS boot.
+
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with
 recovery root-seclabel support but still requires a trusted host key. The
 ramdisk has a file-context rule for `/adb_keys`, but the extracted ramdisk has
