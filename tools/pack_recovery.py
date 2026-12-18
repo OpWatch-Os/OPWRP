@@ -48,6 +48,17 @@ on property:init.svc.opwrp-watchdog=stopped && property:opwrp.watchdog_armed=1
 """.lstrip()
 
 
+PERMISSIVE_RC = b"""
+
+# Test-only diagnostic build: recovery sepolicy lacks the adbd -> shell
+# transition, so adbd's shell subprocess fails selinux_android_setcon().
+# Switch the recovery policy to permissive before adbd starts. This does not
+# fix the policy and must never be used in a release build.
+on early-init
+    write /sys/fs/selinux/enforce 0
+""".lstrip()
+
+
 def align(value, boundary):
     return (value + boundary - 1) & ~(boundary - 1)
 
@@ -122,6 +133,11 @@ def main():
     parser.add_argument("menu_binary")
     parser.add_argument("output_image")
     parser.add_argument("--bcb-offset", type=lambda value: int(value, 0), default=0)
+    parser.add_argument(
+        "--permissive-selinux",
+        action="store_true",
+        help="test-only: switch recovery SELinux to permissive for adbd shell diagnostics",
+    )
     args = parser.parse_args()
 
     source = open(args.stock_recovery, "rb").read()
@@ -225,7 +241,10 @@ def main():
     qcom_rc = next(
         entry for entry in entries if entry["name"] == "init.recovery.qcom.rc"
     )
-    qcom_rc["data"] = qcom_rc["data"].rstrip(b"\n") + b"\n\n" + DEADMAN_RC
+    qcom_rc["data"] = qcom_rc["data"].rstrip(b"\n") + b"\n\n"
+    if args.permissive_selinux:
+        qcom_rc["data"] += PERMISSIVE_RC + b"\n"
+    qcom_rc["data"] += DEADMAN_RC
 
     # Ensure files follow their directory entries; initramfs extraction relies
     # on this ordering on the target kernel.
@@ -285,6 +304,8 @@ def main():
     print(f"changed CPIO entries: {', '.join(changed)}")
     print(f"added CPIO entries: system/bin/opwrp-menu, system/etc/opwrp.conf")
     print("dropped cosmetic animation frames: 88 (res/images/loop00003.png-00090.png)")
+    if args.permissive_selinux:
+        print("SELinux: TEST-ONLY permissive switch added for adbd shell diagnostics")
     print(f"wrote experimental offline image: {os.path.abspath(args.output_image)}")
     print("DO NOT FLASH: AVB signature/digest is not regenerated or authorized.")
 

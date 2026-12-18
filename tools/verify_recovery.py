@@ -71,6 +71,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stock_recovery")
     parser.add_argument("experimental_recovery")
+    parser.add_argument(
+        "--permissive-selinux",
+        action="store_true",
+        help="require the test-only recovery permissive switch",
+    )
     args = parser.parse_args()
 
     stock = open(args.stock_recovery, "rb").read()
@@ -133,6 +138,12 @@ def main():
     )
     if any(token not in init_rc for token in required_init):
         raise ValueError("ADB/fastbootd init service wiring is incomplete")
+    permissive_token = b"write /sys/fs/selinux/enforce 0"
+    if args.permissive_selinux:
+        if permissive_token not in qcom_rc:
+            raise ValueError("test-only permissive SELinux switch is missing")
+    elif permissive_token in qcom_rc:
+        raise ValueError("test-only permissive SELinux switch in non-test build")
     if any(token not in qcom_rc for token in required_qcom):
         raise ValueError("USB bringup or watchdog init wiring is incomplete")
     if stock_gzip == candidate_gzip:
