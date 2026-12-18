@@ -272,6 +272,10 @@ docs/
 - **AVB:** copied footer signature is intact but stale for the modified body.
   No private signing key is available; no proof of bootloader acceptance.
 
+## Testers wanted
+
+We need testers for OPWRP, especially for unlocked OnePlus Watch 3 (`OPWWE251`) units and future OnePlus Watch 2 / 2R / Watch 4 ports. If you want to help test, join the OnePlus Watch Modding Discord: https://discord.gg/aaSMgpcucX
+
 ## Based on
 
 OPWRP is based on **[sn0wbite](https://github.com/andrei-borcea/sn0wbite)** — the OnePlus Watch 2 custom recovery / boot menu project by `andrei-borcea`. This port adapts the recovery-menu concept and derives parts of the menu implementation for OnePlus Watch 3 (`OPWWE251`), with OPWRP branding and additions driven by live A.165 telemetry.
