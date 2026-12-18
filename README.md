@@ -64,8 +64,11 @@ stock A.165 recovery restore available via fastboot.
 
 ## Field-tested status (unlocked A.165)
 
-Status from the two OPWRP v0.1.0 hardware tests plus the unreleased
-permissive-SELinux diagnostic build. Items not listed here remain unverified.
+Results below cover OPWRP v0.1.0 and the earlier diagnostic build.
+The [authenticated Android 14 build](contrib/recovery-adb/README.md)
+displays a USB key fingerprint on the watch. DENY is the default.
+ALLOW ONCE grants a non-root shell for one connection. Reconnecting
+requires a new decision. The standard build retains the stock daemon and policy.
 
 | Area                                             | Result                                                                                                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -77,7 +80,7 @@ permissive-SELinux diagnostic build. Items not listed here remain unverified.
 | 120 s idle failsafe + crown cancel               | **Works**                                                                                                                    |
 | Fastbootd handoff/connection                     | **Works** (not every operation separately exercised)                                                                         |
 | ADB enumeration (`18d1:d001`)                    | **Works**                                                                                                                    |
-| `adb shell`                                      | **Broken** — `adbd` aborts with `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134); same as stock recovery |
+| `adb shell`                                      | **Broken on v0.1.0**. Shell child exits with SIGABRT (134). See the [separate test](contrib/recovery-adb/README.md). |
 | Sideload handoff / ADB connection                | **Works**                                                                                                                    |
 | Sideload package installation                    | **Not reported/tested**                                                                                                      |
 | Stock sideload UI on round screen                | **Broken UI** — text clipped on both sides                                                                                   |
@@ -87,7 +90,7 @@ permissive-SELinux diagnostic build. Items not listed here remain unverified.
 | Persistent across Wear OS boot (default)         | **No** — vendor restore reclaims recovery; optional Magisk workaround provided but untested                                  |
 | Stale AVB footer accepted on unlocked unit       | **Works**                                                                                                                    |
 | Locked bootloader                                | **Unsupported / not tested**                                                                                                 |
-| SELinux permissive test build                    | **Does not fix `adb shell`**; init cannot switch enforcing off after entering the `init` domain                              |
+| SELinux permissive test build                    | Shell still failed. Runtime mode in that build was unconfirmed. |
 
 ## Screenshots
 
@@ -293,12 +296,11 @@ subprocess`; USB enumeration does not imply a usable shell.
 > **Unreleased permissive-SELinux diagnostic build (unlocked OPWWE251, A.165):**
 > a test-only variant added `write /sys/fs/selinux/enforce 0` in
 > `init.recovery.qcom.rc` to try to make `adbd`'s shell subprocess transition
-> succeed. It **did not fix the issue**: `adb shell` still aborted `adbd` with
-> `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134). The
-> SELinux switch did not take effect because second-stage init is already in
-> the `init` domain and policy denies `setenforce` there; only early boot before
-> that domain transition can change enforcing mode. Wear OS booted normally
-> afterwards. This variant was never pushed or released.
+> succeed. The shell child still aborted with a context error (exit 134).
+> Wear OS booted normally afterwards. The actual runtime mode of that
+> diagnostic build was not measured. The INFO page now reports the global
+> SELinux mode without requiring a working shell. It displays UNKNOWN if the
+> state cannot be read, or SIM in the host simulator.
 
 The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
 not guaranteed for every image. Do not flash on a locked bootloader.
@@ -332,15 +334,10 @@ docs/
 
 ## Known issues from hardware testing
 
-- **ADB shell crashes `adbd`** with `Could not set SELinux context for
-subprocess` in both stock recovery and OPWRP; USB enumeration works
-  (`18d1:d001`), but shell access is not usable. `adbd` drops to the shell UID
-  but stays in `u:r:adbd:s0`; its shell child calls
-  `selinux_android_setcon("u:r:shell:s0")`, and the recovery policy lacks the
-  required `adbd -> shell` transition. A test-only permissive-SELinux build did
-  not help because the init-domain `setenforce` write is denied by policy.
-  Non-interactive diagnostics would need either a corrected recovery policy, a
-  patched `adbd`, or a menu-based diagnostic screen.
+- **ADB shell on the stock base.** The shell child fails its context switch.
+  A.165 permits the destination domain but denies `setcurrent` for `adbd`.
+  See [the Android 14 experiment](contrib/recovery-adb/README.md) for the
+  paired authentication and policy changes tested on hardware.
 - **Sideload UI text clipping:** ADB sideload connects, but text from the stock
   recovery UI is cut off on both sides of the round screen. This is in the stock
   recovery UI path, not the OPWRP menu renderer.
