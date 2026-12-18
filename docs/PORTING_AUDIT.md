@@ -2,19 +2,19 @@
 
 ## Direct A.165 telemetry supplied for this update
 
-| Area            | Verified observation                                                                                                                                                                                                                                                                                    | Status / implementation                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build           | Fingerprint `OnePlus/OPWWE251/OPWWE251:14/AW2A.240903.001.A3.OPWWE251_11_A.165.260910/01:user/release-keys`, patch `2026-08-01`.                                                                                                                                                                        | Current target capture is A.165. Earlier full recovery extraction is from A.127.                                                                                                                        |
-| Lock            | `ro.boot.flash.locked=1`, verified boot green, `ro.oem_unlock_supported` empty, `sys.oem_unlock_allowed=0`.                                                                                                                                                                                             | Locked-state risk remains; an unlocked A.165 field test accepted a stale AVB footer and booted OPWRP v0.1.0.                                                                                            |
-| Privileges      | `su` not found/inaccessible; live cmdline, `/dev/dri` and misc reads blocked.                                                                                                                                                                                                                           | No claims about live kernel command line, DRM node or BCB bytes.                                                                                                                                        |
-| Buttons         | `qpnp_pon` event1: crown click KEY_VOLUMEDOWN=114, ~126ms DOWN/UP; bottom button KEY_POWER=116, clean ~101–102ms pairs. `gpio-keys` emitted nothing for either.                                                                                                                                         | Defaults are crown click=next and bottom=select. Both codes configurable.                                                                                                                               |
-| Crown rotation  | `oplus_crown` event3 emits signed int32 REL_WHEEL=8 at ~65Hz / 15.4ms. Direction A: 35 events/~0.61s, +1..+11, sum+103; ~174ms later one -1 recoil. Direction B: 41 events/~0.69s, -12..-1, sum-107. Supplied assumption positive=down.                                                                 | Configurable 30-unit threshold and inversion; direction reset, 120ms quiet timeout, 350ms recoil damping. Simulation covers thresholds, both burst sums, reversal, inversion, and delayed -1.           |
-| Touchscreen     | `fts_ts` event2 includes F12/SLEEP, touch, ABS_MT X/Y 0..466.                                                                                                                                                                                                                                           | Touchscreen excluded from navigation devices.                                                                                                                                                           |
-| Display         | Single 466×466 mode at 60.000004 Hz, colorMode 0, density 320 / 319.902 dpi, orientations 0, physicalPort129, QCM product1, round flag; four radii233 centered (233,233). Live sysfs confirms `card0`, `card0-DSI-1`, `sde-crtc-0`, `renderD128` under `5e00000.qcom,mdss_mdp`, and `panel0-backlight`. | Renderer clips all pixels against the measured circle; `/dev/dri/card0` matches live card0. Numeric connector/CRTC IDs and sysfs mode contents are unreadable to shell; panel handoff remains untested. |
-| Panel identity  | FT2390 / panel ID `0x108004` appears in earlier A.165 bugreport, not this `dumpsys display` capture.                                                                                                                                                                                                    | Kept as earlier evidence, not independently confirmed by current unprivileged capture.                                                                                                                  |
-| BCB/misc        | No local misc partition image in EDL backup at depth2; live read blocked. `misc` is `/dev/block/mmcblk0p31` via `/dev/block/by-name/misc`; `recovery` is `mmcblk0p16`.                                                                                                                                  | Command field only, configurable offset default0. Block path confirmed, but live misc contents/layout remain unverified; no OPW2 scratch areas.                                                         |
-| USB controller  | A.165 props have **no** `ro.boot.usbcontroller`; Android reports `sys.usb.controller=4e00000.dwc3` and `/sys/class/udc/4e00000.dwc3` exists.                                                                                                                                                            | Stock recovery's `ro.boot.usbcontroller` trigger may not set the controller in recovery. OPWRP sets `sys.usb.controller=4e00000.dwc3` and UDC peripheral mode explicitly before requesting ADB.         |
-| Block/Partition | `/dev/block/by-name`: boot `mmcblk0p13`, recovery `mmcblk0p16`, misc `mmcblk0p31`, init_boot `p58`, vendor_boot `p57`, dtbo `p27`, vbmeta `p48`, super `p14`; `/proc/partitions` read denied.                                                                                                           | Confirms non-A/B block layout and stock recovery init paths. Partition sizes remain from known service geometry, not this read.                                                                         |
+| Area            | Verified observation                                                                                                                                                                                                                                                                                    | Status / implementation                                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build           | Fingerprint `OnePlus/OPWWE251/OPWWE251:14/AW2A.240903.001.A3.OPWWE251_11_A.165.260910/01:user/release-keys`, patch `2026-08-01`.                                                                                                                                                                        | Current target capture is A.165. Earlier full recovery extraction is from A.127.                                                                                                                                                                                                                           |
+| Lock            | `ro.boot.flash.locked=1`, verified boot green, `ro.oem_unlock_supported` empty, `sys.oem_unlock_allowed=0`.                                                                                                                                                                                             | Locked-state risk remains; an unlocked A.165 field test accepted a stale AVB footer and booted OPWRP v0.1.0.                                                                                                                                                                                               |
+| Privileges      | `su` not found/inaccessible; live cmdline, `/dev/dri` and misc reads blocked.                                                                                                                                                                                                                           | No claims about live kernel command line, DRM node or BCB bytes.                                                                                                                                                                                                                                           |
+| Buttons         | `qpnp_pon` event1: crown click KEY_VOLUMEDOWN=114, ~126ms DOWN/UP; bottom button KEY_POWER=116, clean ~101–102ms pairs. `gpio-keys` emitted nothing for either.                                                                                                                                         | Defaults are crown click=next and bottom=select. Both codes configurable.                                                                                                                                                                                                                                  |
+| Crown rotation  | `oplus_crown` event3 emits signed int32 REL_WHEEL=8 at ~65Hz / 15.4ms. Direction A: 35 events/~0.61s, +1..+11, sum+103; ~174ms later one -1 recoil. Direction B: 41 events/~0.69s, -12..-1, sum-107. Supplied assumption positive=down.                                                                 | Configurable 30-unit threshold and inversion; direction reset, 120ms quiet timeout, 350ms recoil damping. Simulation covers thresholds, both burst sums, reversal, inversion, and delayed -1.                                                                                                              |
+| Touchscreen     | `fts_ts` event2 includes F12/SLEEP, touch, ABS_MT X/Y 0..466.                                                                                                                                                                                                                                           | Touchscreen excluded from navigation devices.                                                                                                                                                                                                                                                              |
+| Display         | Single 466×466 mode at 60.000004 Hz, colorMode 0, density 320 / 319.902 dpi, orientations 0, physicalPort129, QCM product1, round flag; four radii233 centered (233,233). Live sysfs confirms `card0`, `card0-DSI-1`, `sde-crtc-0`, `renderD128` under `5e00000.qcom,mdss_mdp`, and `panel0-backlight`. | Renderer clips all pixels against the measured circle; `/dev/dri/card0` matches live card0. Field tests confirmed the OPWRP menu is visible on the hardware panel, so recovery-mode display/DRM handoff works for the menu. Numeric connector/CRTC IDs and sysfs mode contents remain unreadable to shell. |
+| Panel identity  | FT2390 / panel ID `0x108004` appears in earlier A.165 bugreport, not this `dumpsys display` capture.                                                                                                                                                                                                    | Kept as earlier evidence, not independently confirmed by current unprivileged capture.                                                                                                                                                                                                                     |
+| BCB/misc        | No local misc partition image in EDL backup at depth2; live read blocked. `misc` is `/dev/block/mmcblk0p31` via `/dev/block/by-name/misc`; `recovery` is `mmcblk0p16`.                                                                                                                                  | Command field only, configurable offset default0. Block path confirmed, but live misc contents/layout remain unverified; no OPW2 scratch areas.                                                                                                                                                            |
+| USB controller  | A.165 props have **no** `ro.boot.usbcontroller`; Android reports `sys.usb.controller=4e00000.dwc3` and `/sys/class/udc/4e00000.dwc3` exists.                                                                                                                                                            | Stock recovery's `ro.boot.usbcontroller` trigger may not set the controller in recovery. OPWRP sets `sys.usb.controller=4e00000.dwc3` and UDC peripheral mode explicitly before requesting ADB.                                                                                                            |
+| Block/Partition | `/dev/block/by-name`: boot `mmcblk0p13`, recovery `mmcblk0p16`, misc `mmcblk0p31`, init_boot `p58`, vendor_boot `p57`, dtbo `p27`, vbmeta `p48`, super `p14`; `/proc/partitions` read denied.                                                                                                           | Confirms non-A/B block layout and stock recovery init paths. Partition sizes remain from known service geometry, not this read.                                                                                                                                                                            |
 
 ## EDL read-only dump verification (2026-12-18)
 
@@ -51,8 +51,9 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
   `adbd` with `Could not set SELinux context for subprocess`. A visible ADB
   device in stock recovery does not mean `adb shell` is usable; do not rely on
   shell logs in stock recovery.
-- The reporter had not yet tested OPWRP. The hardware acceptance and recovery
-  content status of the OPWRP image itself remain untested.
+- The reporter had not yet tested OPWRP. This report predates the OPWRP v0.1.0
+  hardware tests below, which booted the menu and confirmed display/input/USB
+  behavior; it does not by itself verify OPWRP-specific recovery features.
 
 ## OPWRP v0.1.0 hardware field test (unlocked A.165)
 
@@ -76,6 +77,48 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
 subprocess` error as stock recovery.
 - POWER OFF booted the watch back up while it was on the charging dock; off-dock
   power-off was not tested.
+
+## Unreleased permissive-SELinux test build (unlocked A.165)
+
+- A test-only image was built to test whether `adb shell` could be unblocked by
+  switching recovery SELinux to permissive through
+  `write /sys/fs/selinux/enforce 0` in `init.recovery.qcom.rc` (`on early-init`).
+  The build was local only and was not pushed or released.
+- Hardware result: `adb shell` still aborted `adbd` with
+  `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134). Wear OS
+  booted normally afterwards.
+- Why it did not help: second-stage init is already running in the `init` domain,
+  and Android policy denies `setenforce` there (`neverallow`); only the earliest
+  boot stage before the domain switch can change enforcing mode. The write was
+  therefore ineffective and SELinux stayed enforcing.
+- Cause of the original crash: after `adbd` drops privileges to the shell UID it
+  remains in `u:r:adbd:s0`. Its shell child calls
+  `selinux_android_setcon("u:r:shell:s0")`, which resolves to libselinux
+  `setcon()` and writes `/proc/self/attr/current`. The recovery policy lacks the
+  required `adbd -> shell` dyntransition permission, so `adbd` hits
+  `LOG(FATAL)` and aborts. `--root_seclabel=u:r:su:s0` is not involved because
+  the root branch is never taken with `ro.secure=1` and `ro.debuggable=0`.
+
+## Recovery persistence and vendor restore
+
+- By default, the stock recovery partition does not remain replaced across a
+  Wear OS boot. The vendor init service `vendor_flash_recovery` runs
+  `/vendor/bin/install-recovery.sh` as a `class main` one-shot. That script
+  checks the recovery partition against a stock SHA-1; if it differs, it runs
+  `applypatch` using `/vendor/recovery-from-boot.p` and the `boot` partition as
+  the source and writes the stock recovery image back to the `recovery`
+  partition. The local A.127 vendor dump contains the service, script and patch.
+- On the unlocked A.165 field test, `vendor_flash_recovery` ran for 29.6 s,
+  exited 0, and the recovery partition hash returned to stock.
+- Optional test workaround: `tools/magisk/opwrp-disable-recovery-restore/`
+  contains a Magisk module that shadows `/vendor/bin/install-recovery.sh` with a
+  no-op (`exit 0`) and includes a `post-fs-data.sh` bind-mount fallback. Building
+  it with `tools/build_magisk_module.sh` produces
+  `build/opwrp-disable-recovery-restore.zip`. Full procedure and caveats:
+  [`docs/PERSISTENCE.md`](PERSISTENCE.md). This should let a flashed OPWRP
+  recovery survive Wear OS boots and make `adb reboot recovery` enter OPWRP,
+  but it has not been tested on OPWWE251 hardware. Removing the module restores
+  the stock behavior; OTA updates may also replace/re-enable the vendor restore.
 
 ## Recovery image / ABI / AVB
 
@@ -104,7 +147,20 @@ subprocess` error as stock recovery.
 
 - Stock `ro.adb.secure=1`, `ro.debuggable=0`; `adbd` is disabled in init then
   starts on `sys.usb.config=adb`. Recovery service advertises recovery root
-  seclabel support, which does not bypass ADB authentication.
+  seclabel support, but `--root_seclabel=u:r:su:s0` does not bypass ADB
+  authentication and is not applied on the normal dropped-privilege path.
+- `adb shell` failure is a recovery-policy issue, not a USB or ADB
+  authorization issue on the unlocked test unit: `adbd` drops to the shell UID
+  but keeps `u:r:adbd:s0`; its shell child calls
+  `selinux_android_setcon("u:r:shell:s0")`, which requires
+  `adbd -> shell` dyntransition. Recovery policy denies it, so `adbd` logs
+  `Could not set SELinux context for subprocess` and aborts with `SIGABRT`
+  (exit 134). Both stock recovery and OPWRP show the same failure.
+- Testing `write /sys/fs/selinux/enforce 0` from second-stage init did not make
+  SELinux permissive: init has already transitioned to the `init` domain, where
+  policy denies `setenforce`; that switch is only permitted before the domain
+  transition. A real fix needs a policy rebuild with the missing transition, a
+  patched `adbd`, or menu-based diagnostics instead of an interactive shell.
 - File contexts define `/adb_keys` and `/data/misc/adb`, but the extracted
   ramdisk contains no `/adb_keys`. There is no evidence the host's authorized
   key is available in recovery. ADB enumeration and key authorization are
@@ -133,8 +189,10 @@ subprocess` error as stock recovery.
   execs `/system/bin/recovery --sideload`; the stock binary handles minadbd
   startup, the USB composition, package streaming, signature verification and
   installation. AOSP Android 14 recovery exposes the `sideload` option, and the
-  extracted recovery binary contains the corresponding strings/messages. The
-  handoff is simulated, not tested on hardware or with a package.
+  extracted recovery binary contains the corresponding strings/messages. Field
+  tests confirmed the OPWRP handoff and ADB connection, but no package
+  transfer/installation result was reported; the stock sideload UI is clipped on
+  the round screen.
 - Configfs ordering is preserved: Qualcomm rc sets configfs=1 during init;
   stock init creates configfs objects and mounts FunctionFS on `fs`; OPWRP
   requests ADB only after `post-fs`. For sideload, the stock recovery process
@@ -146,15 +204,11 @@ subprocess` error as stock recovery.
   detach ADB and start fastbootd. This was field-confirmed on an unlocked A.165
   unit; bootloader and stock recovery handoff also worked.
 
-The packer drops update animation frames `loop00003.png` through
-`loop00090.png` to fit below the measured footer boundary. It retains the first
-three frames, but the stock recovery's update animation can freeze/truncate
-during package operations. Other recovery UI assets remain unchanged.
-
-The packer drops update animation frames `loop00003.png` through
-`loop00090.png` to fit below the measured footer boundary. It retains the first
-three frames, but the stock recovery's update animation can freeze/truncate
-during package operations. Other recovery UI assets remain unchanged.
+- The packer drops update animation frames `loop00003.png` through
+  `loop00090.png` to fit below the measured footer boundary. It retains the
+  first three frames, but the stock recovery's update animation can
+  freeze/truncate during package operations. Other recovery UI assets remain
+  unchanged.
 
 ## UI geometry and screenshots
 
@@ -186,24 +240,29 @@ during package operations. Other recovery UI assets remain unchanged.
   dynamically selects the connector/mode, but A.165 DRM node, color format,
   panel handoff and FT2390 quirks are not root-verified.
 - `--sideload` option support in stock recovery is inferred from the Android
-  recovery source/strings and the extracted binary; its handoff, UI, minadbd
-  startup and package installation require live verification. No package was
-  applied in this workspace.
+  recovery source/strings and the extracted binary. Field tests confirmed the
+  OPWRP handoff, ADB connection and that stock recovery's sideload UI appears,
+  but its text is clipped on both sides of the round screen and package
+  installation was not reported. Fastbootd, bootloader, stock recovery and INFO
+  handoffs are field-confirmed.
 
 ## Remaining unknowns
 
-1. Recovery-mode key event codes and event nodes on this A.165 build. Android
-   telemetry confirms normal OS mapping; recovery may enumerate differently.
-2. Actual `/dev/dri` node, connector/CRTC, supported FOURCC, RGB channel swap,
-   and whether first SETCRTC needs a close/reopen under FT2390.
-3. Physical `misc` size/layout and whether BCB command bytes are at offset0;
-   no local misc image/live read exists.
-4. ADB gadget enumeration, `sys.usb.ffs.ready` sequence, and authorization key
-   availability under `ro.adb.secure=1` / `ro.debuggable=0`.
-5. ADB host authorization for the menu's regular `adbd` path under
-   `ro.adb.secure=1` / `ro.debuggable=0`; no host key is bundled. Stock
-   recovery's minadbd sideload path is expected to set `auth_required=false`
-   in AOSP, but that and end-to-end package verification/install have not been
-   tested on hardware. Fastbootd transport also remains unverified.
-6. Locked bootloader acceptance of any modified recovery and a complete
-   restore route. The generated image fails the stock recovery AVB digest.
+1. Locked bootloader acceptance of any modified recovery and a complete restore
+   route. The generated image fails the stock recovery AVB digest.
+2. Working `adb shell`: the recovery policy needs the missing `adbd -> shell`
+   transition (or a patched `adbd`/menu diagnostic path). The test-only
+   permissive build did not fix the crash.
+3. End-to-end sideload package verification and installation; only handoff and
+   ADB connection were field-confirmed, and the stock sideload UI text is
+   clipped on the round screen.
+4. Off-dock POWER OFF behavior; on the charging dock the watch reboots instead.
+5. ADB authorization edge cases under locked/secure conditions; the unlocked
+   hardware test reached `adbd`, so authorization was not the blocker there.
+6. Exhaustive fastbootd operations beyond handoff/connection; handoff was
+   field-confirmed.
+7. Full recovery telemetry access without a shell; a menu-based diagnostic
+   screen or patched `adbd` would be needed for log/partition inspection.
+8. Persistent recovery across a Wear OS boot: the optional Magisk module that
+   disables `vendor_flash_recovery` still needs hardware verification, and an
+   OTA may re-enable the stock restore.

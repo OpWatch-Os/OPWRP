@@ -1,0 +1,6 @@
+id=opwrp-disable-recovery-restore
+name=OPWRP Disable Recovery Restore
+version=v1.0-test
+versionCode=1
+author=OPWRP
+description=TEST ONLY: blocks vendor_flash_recovery from restoring stock recovery so OPWRP survives Wear OS boots. Untested on OPWWE251.

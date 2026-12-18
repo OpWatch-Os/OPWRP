@@ -24,16 +24,16 @@ recovery port or its images on any other watch model.
 
 ## At a glance
 
-| Item               | Value                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Device             | OnePlus Watch 3 `OPWWE251`                                                                                      |
-| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                                        |
-| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                                     |
-| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                                      |
-| Kernel             | ARM64 `5.15.185` on A.165                                                                                       |
-| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                          |
-| Status             | **Field-tested on unlocked A.165; known issues: ADB shell crash, clipped stock sideload UI, power-off on dock** |
-| Mounted partitions | Single-slot / non-A/B                                                                                           |
+| Item               | Value                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Device             | OnePlus Watch 3 `OPWWE251`                                                                                       |
+| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                                         |
+| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                                      |
+| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                                       |
+| Kernel             | ARM64 `5.15.185` on A.165                                                                                        |
+| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                           |
+| Status             | **Field-tested on unlocked A.165; ADB shell still crashes `adbd`; clipped stock sideload UI; power-off on dock** |
+| Mounted partitions | Single-slot / non-A/B                                                                                            |
 
 ## Estimated chances (engineering estimates, not measurements)
 
@@ -49,7 +49,8 @@ stock A.165 recovery restore available via fastboot.
 | Buttons + crown work                        |                                                       **~90% (crown navigation field-confirmed)** |
 | Working menu: screen + controls             |                                                                **~85–90% (field-confirmed once)** |
 | ADB enumerates                              |                                                 **~85–95% (field-confirmed: 18d1:d001 recovery)** |
-| ADB is authorized                           |                                                                                        **25–40%** |
+| `adb shell` works                           | **Field-confirmed crash (`SIGABRT`, exit 134); unresolved; permissive test build did not fix it** |
+| ADB is authorized                           |                            **not a blocker in unlocked field test; shell request reached `adbd`** |
 | Fastbootd works                             |                                                                               **field-confirmed** |
 | End-to-end sideload works                   | **handoff + ADB connection field-confirmed; stock UI text clipped; package install not reported** |
 | Full OPWRP on first try                     |                                                                                        **50–65%** |
@@ -60,6 +61,33 @@ stock A.165 recovery restore available via fastboot.
 | Hard brick / permanent loss of fastboot             |   **<1–2%** |
 | Serious issue needing EDL/testpoints                |   **~2–5%** |
 | Soft fail (no recovery, restore stock via fastboot) | **~10–20%** |
+
+## Field-tested status (unlocked A.165)
+
+Status from the two OPWRP v0.1.0 hardware tests plus the unreleased
+permissive-SELinux diagnostic build. Items not listed here remain unverified.
+
+| Area                                             | Result                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `fastboot flash recovery`                        | **Works** (unlocked unit)                                                                                                    |
+| Boot into OPWRP menu                             | **Works**                                                                                                                    |
+| 466×466 display / round clipping                 | **Works** (menu visible on hardware)                                                                                         |
+| Crown navigation and button selection            | **Works**                                                                                                                    |
+| WEAR OS reboot, bootloader, stock recovery, INFO | **Works**                                                                                                                    |
+| 120 s idle failsafe + crown cancel               | **Works**                                                                                                                    |
+| Fastbootd handoff/connection                     | **Works** (not every operation separately exercised)                                                                         |
+| ADB enumeration (`18d1:d001`)                    | **Works**                                                                                                                    |
+| `adb shell`                                      | **Broken** — `adbd` aborts with `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134); same as stock recovery |
+| Sideload handoff / ADB connection                | **Works**                                                                                                                    |
+| Sideload package installation                    | **Not reported/tested**                                                                                                      |
+| Stock sideload UI on round screen                | **Broken UI** — text clipped on both sides                                                                                   |
+| POWER OFF on charging dock                       | **Reboots the watch** (issue)                                                                                                |
+| POWER OFF off dock                               | **Not verified**                                                                                                             |
+| `vendor_flash_recovery` restore                  | **Works** — stock recovery restored after Wear OS boot                                                                       |
+| Persistent across Wear OS boot (default)         | **No** — vendor restore reclaims recovery; optional Magisk workaround provided but untested                                  |
+| Stale AVB footer accepted on unlocked unit       | **Works**                                                                                                                    |
+| Locked bootloader                                | **Unsupported / not tested**                                                                                                 |
+| SELinux permissive test build                    | **Does not fix `adb shell`**; init cannot switch enforcing off after entering the `init` domain                              |
 
 ## Screenshots
 
@@ -160,8 +188,20 @@ Current artifacts (not committed because `build/` is ignored):
 
 - `build/opwrp-menu` — static ARM32 Android binary
 - `build/opwrp-recovery-experimental.img` — 68 MiB experimental partition image
+- `build/opwrp-disable-recovery-restore.zip` — optional test-only Magisk module (untested)
 - `build/screenshots/` — raw, round-masked and contact-sheet PNGs
 - Hashes: [`docs/SHA256SUMS.txt`](docs/SHA256SUMS.txt)
+
+The optional persistence module is built separately:
+
+```sh
+./tools/build_magisk_module.sh
+```
+
+It shadows `/vendor/bin/install-recovery.sh` with a no-op so
+`vendor_flash_recovery` does not restore stock recovery after a Wear OS boot.
+It is intended for a rooted/Magisk Wear OS installation and has **not been
+field-tested on OPWWE251 yet**.
 
 ## Test on a PC
 
@@ -189,11 +229,12 @@ use the host-compiled real renderer fallback.
 
 > [!CAUTION]
 > **Field-tested on one unlocked A.165 unit; known issues remain: ADB shell
-> crashes `adbd`, stock sideload UI text is clipped, and POWER OFF on the
-> charging dock boots the watch back up. Do not flash the primary watch until a
-> stock recovery restore has been demonstrated on the same unlocked unit.
-> `fastboot boot` is unsupported by this bootloader, and there are no volume
-> keys for a fallback fastboot menu.**
+> crashes `adbd` (including in the unreleased permissive-SELinux test build),
+> stock sideload UI text is clipped, and POWER OFF on the charging dock boots
+> the watch back up. Do not flash the primary watch until a stock recovery
+> restore has been demonstrated on the same unlocked unit. `fastboot boot` is
+> unsupported by this bootloader, and there are no volume keys for a fallback
+> fastboot menu.**
 
 Check/make a stock A.165 backup first, then:
 
@@ -248,6 +289,17 @@ subprocess`; USB enumeration does not imply a usable shell.
 >
 > See `docs/PORTING_AUDIT.md` for the detailed field report.
 
+> [!NOTE]
+> **Unreleased permissive-SELinux diagnostic build (unlocked OPWWE251, A.165):**
+> a test-only variant added `write /sys/fs/selinux/enforce 0` in
+> `init.recovery.qcom.rc` to try to make `adbd`'s shell subprocess transition
+> succeed. It **did not fix the issue**: `adb shell` still aborted `adbd` with
+> `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134). The
+> SELinux switch did not take effect because second-stage init is already in
+> the `init` domain and policy denies `setenforce` there; only early boot before
+> that domain transition can change enforcing mode. Wear OS booted normally
+> afterwards. This variant was never pushed or released.
+
 The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
 not guaranteed for every image. Do not flash on a locked bootloader.
 
@@ -260,6 +312,9 @@ src/
   font.h                framebuffer primitives and 5x7 font with round clipping
 tools/
   build.sh              build ARM32 menu + pack/verify + host simulation
+  build_adb_test.sh     test-only SELinux-permissive diagnostic build (not released)
+  build_magisk_module.sh  build optional Magisk module for persistence workaround
+  magisk/               Magisk module source (disable vendor recovery restore; untested)
   pack_recovery.py      deterministic ramdisk packer with footer budget check
   verify_recovery.py    CPIO/layout/tail/AVB-structure verifier
   simulate.py           host-compiled real renderer + screenshot export
@@ -269,6 +324,7 @@ tests/
 docs/
   images/               tracked round/raw screenshots and contact sheet
   PORTING_AUDIT.md      file-backed hardware/recovery/signing findings
+  PERSISTENCE.md        persistent-recovery tutorial and untested Magisk workaround
   LIVE_CHECKS.md        read-only live checks and remaining unknowns
   QEMU_CAPTURE.md       QEMU limitations and local ARM32 capture command
   SHA256SUMS.txt        hashes of current local build outputs
@@ -276,9 +332,15 @@ docs/
 
 ## Known issues from hardware testing
 
-- **ADB shell crashes `adbd`** with `Could not set SELinux context for subprocess`
-  in both stock recovery and OPWRP's recovery environment; USB enumeration works
-  (`18d1:d001`), but shell access is not reliable.
+- **ADB shell crashes `adbd`** with `Could not set SELinux context for
+subprocess` in both stock recovery and OPWRP; USB enumeration works
+  (`18d1:d001`), but shell access is not usable. `adbd` drops to the shell UID
+  but stays in `u:r:adbd:s0`; its shell child calls
+  `selinux_android_setcon("u:r:shell:s0")`, and the recovery policy lacks the
+  required `adbd -> shell` transition. A test-only permissive-SELinux build did
+  not help because the init-domain `setenforce` write is denied by policy.
+  Non-interactive diagnostics would need either a corrected recovery policy, a
+  patched `adbd`, or a menu-based diagnostic screen.
 - **Sideload UI text clipping:** ADB sideload connects, but text from the stock
   recovery UI is cut off on both sides of the round screen. This is in the stock
   recovery UI path, not the OPWRP menu renderer.
@@ -286,8 +348,17 @@ docs/
   while sitting on the charging dock. Off-dock behavior is unverified.
 - **AVB footer is stale** after ramdisk modification. Unlocked A.165 field tests
   accepted it; locked bootloaders remain unsupported.
-- **Custom recovery is not persistent:** `vendor_flash_recovery` restores stock
-  recovery after a Wear OS boot.
+- **Custom recovery is not persistent by default:** `vendor_flash_recovery`
+  restores stock recovery after a Wear OS boot. Keeping OPWRP across
+  `adb reboot recovery` requires disabling that vendor restore; see
+  [`docs/PERSISTENCE.md`](docs/PERSISTENCE.md) for the optional, untested Magisk
+  workaround. Removing it lets the stock restore happen again on the next Wear
+  OS boot.
+
+### Optional persistence workaround (advanced, untested)
+
+See [`docs/PERSISTENCE.md`](docs/PERSISTENCE.md) for the full tutorial, steps,
+caveats and rollback. It is **not field-tested on OPWWE251**.
 
 ## Safety behavior and limits
 
@@ -299,9 +370,12 @@ docs/
   never starts, no software watchdog can run.
 - **No A/B slot:** a broken recovery image can prevent normal recovery/fastboot
   access, especially on this watch without `fastboot boot` or volume keys.
-- **Untested pieces:** recovery-mode DRM handoff, recovery key-device layout,
-  ADB authorization with `ro.adb.secure=1`, fastbootd transport, sideload
-  package install, SELinux execution, and locked/unlocked bootloader acceptance.
+- **Untested pieces:** locked/unlocked bootloader acceptance (only one unlocked
+  A.165 unit accepted the stale footer), sideload package installation,
+  off-dock POWER OFF, full fastbootd operations beyond handoff/connection, and
+  ADB authorization edge cases. Recovery display, crown navigation, watchdog,
+  BCB read/clear during watchdog exit, fastbootd/bootloader/stock-recovery
+  handoff and host-side ADB enumeration are field-confirmed.
 - **Removed animation frames:** packer drops 88 stock update-animation frames
   (00003–00090) to fit under the footer boundary; update animation may freeze or
   truncate during package operations.

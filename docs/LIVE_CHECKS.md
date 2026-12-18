@@ -73,13 +73,29 @@ INFO. ADB sideload connected but stock recovery UI text was clipped on the round
 screen. `adb shell` continues to crash `adbd` with the SELinux subprocess error.
 `vendor_flash_recovery` ran 29.6 s (status 0) and restored stock recovery after
 the Wear OS boot. POWER OFF on the charging dock booted the watch back up.
+Keeping recovery across Wear OS boots therefore requires disabling
+`vendor_flash_recovery` (for example with the optional Magisk module in
+`tools/magisk/opwrp-disable-recovery-restore/`); that workaround is provided but
+not yet hardware-verified.
+
+An unreleased test build attempted to switch recovery SELinux to permissive with
+`write /sys/fs/selinux/enforce 0` in `init.recovery.qcom.rc`. The hardware test
+still produced the same `Could not set SELinux context for subprocess` abort
+(`SIGABRT`, exit 134), and Wear OS booted normally afterwards. The write is
+ineffective because second-stage init is already in the `init` domain, where
+policy denies `setenforce`; only early boot before that transition can change
+enforcing mode. The underlying crash is `adbd` remaining in `u:r:adbd:s0` after
+dropping to the shell UID, then its shell child failing the missing
+`adbd -> shell` `setcon` dyntransition. `--root_seclabel=u:r:su:s0` is not
+involved on the dropped-privilege path.
 
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with
-recovery root-seclabel support but still requires a trusted host key. The
-ramdisk has a file-context rule for `/adb_keys`, but the extracted ramdisk has
-no `/adb_keys` file; the available local evidence does not prove the watch's
-ADB public key is available through mounted data in recovery. Thus USB
-enumeration does not guarantee the host will be authorized.
+recovery root-seclabel support but still requires a trusted host key in the
+generic case. The ramdisk has a file-context rule for `/adb_keys`, but the
+extracted ramdisk has no `/adb_keys` file; the available local evidence does not
+prove the watch's ADB public key is available through mounted data in recovery.
+On the unlocked hardware test, the `adb shell` request reached `adbd`, so ADB
+authorization was not the blocker for the observed crash.
 
 The stock init file supports `sys.usb.config=sideload` as a configfs ADB
 composition but intentionally does not start `adbd` on that property. Stock
@@ -96,7 +112,9 @@ when the Qualcomm rc has set it to 1. OPWRP requests ADB on `post-fs`, after
 the FunctionFS mount action. Live field test confirmed ADB enumeration as
 recovery `18d1:d001`; `adb shell` crashes `adbd` with the SELinux subprocess
 error. Sideload handoff and fastbootd connection were field-confirmed; stock
-recovery sideload UI text is clipped on the round screen.
+recovery sideload UI text is clipped on the round screen, and package
+installation has not been reported. Fastbootd, bootloader, stock recovery and
+INFO handoffs also passed on hardware.
 
 ## Optional live read-only commands
 
