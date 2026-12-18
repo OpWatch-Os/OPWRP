@@ -80,14 +80,13 @@ not yet hardware-verified.
 
 An unreleased test build attempted to switch recovery SELinux to permissive with
 `write /sys/fs/selinux/enforce 0` in `init.recovery.qcom.rc`. The hardware test
-still produced the same `Could not set SELinux context for subprocess` abort
-(`SIGABRT`, exit 134), and Wear OS booted normally afterwards. The write is
-ineffective because second-stage init is already in the `init` domain, where
-policy denies `setenforce`; only early boot before that transition can change
-enforcing mode. The underlying crash is `adbd` remaining in `u:r:adbd:s0` after
-dropping to the shell UID, then its shell child failing the missing
-`adbd -> shell` `setcon` dyntransition. `--root_seclabel=u:r:su:s0` is not
-involved on the dropped-privilege path.
+still produced the same context error and exit 134. The global mode during
+that run was not measured. INFO now reads the current state directly.
+
+A separate [Android 14 build](../contrib/recovery-adb/README.md) required
+host authentication and used a Recovery-specific policy change. Three shell
+requests in the same session returned UID 2000, `u:r:shell:s0` and Enforcing.
+INFO showed the same mode. Stock Recovery returned on the next Wear OS boot.
 
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with
 recovery root-seclabel support but still requires a trusted host key in the

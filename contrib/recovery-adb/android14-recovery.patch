@@ -1,0 +1,193 @@
+diff --git a/packages/modules/adb/daemon/auth.cpp b/packages/modules/adb/daemon/auth.cpp
+--- a/packages/modules/adb/daemon/auth.cpp
++++ b/packages/modules/adb/daemon/auth.cpp
+@@ -96,12 +96,23 @@
+ }
+
+ static void IteratePublicKeys(std::function<bool(std::string_view public_key)> f) {
++#if defined(__ANDROID_RECOVERY__)
++    // A single owner-provisioned public key in the local recovery ramdisk.
++    // The existing AOSP verifier still authenticates the host signature.
++    std::string line;
++    if (!android::base::ReadFileToString("/adb_keys", &line)) return;
++    if (!line.empty() && line.back() == '\n') line.pop_back();
++    if (line.empty() || line.find_first_of("\r\n") != std::string::npos ||
++        line.find('\0') != std::string::npos) return;
++    f(line);
++#else
+     adbd_auth_get_public_keys(
+             auth_ctx,
+             [](void* opaque, const char* public_key, size_t len) {
+                 return (*static_cast<decltype(f)*>(opaque))(std::string_view(public_key, len));
+             },
+             &f);
++#endif
+ }
+
+ bssl::UniquePtr<STACK_OF(X509_NAME)> adbd_tls_client_ca_list() {
+@@ -246,7 +257,9 @@
+     cb.key_authorized = adbd_auth_key_authorized;
+     cb.key_removed = adbd_key_removed;
+     auth_ctx = adbd_auth_new(&cb);
++#if !defined(__ANDROID_RECOVERY__)
+     adbd_wifi_init(auth_ctx);
++#endif
+     std::thread([]() {
+         adb_thread_setname("adbd auth");
+         adbd_auth_run(auth_ctx);
+@@ -283,6 +296,11 @@
+ }
+
+ void adbd_auth_confirm_key(atransport* t) {
++#if defined(__ANDROID_RECOVERY__)
++    // No interactive trust enrollment on a recovery USB port.
++    t->Kick();
++    return;
++#endif
+     LOG(INFO) << "prompting user to authorize key";
+     t->AddDisconnect(&adb_disconnect);
+     if (adbd_auth_prompt_user_with_id) {
+diff --git a/packages/modules/adb/daemon/main.cpp b/packages/modules/adb/daemon/main.cpp
+--- a/packages/modules/adb/daemon/main.cpp
++++ b/packages/modules/adb/daemon/main.cpp
+@@ -65,6 +65,10 @@
+ static const char* root_seclabel = nullptr;
+
+ static bool should_drop_privileges() {
++#if defined(__ANDROID_RECOVERY__)
++    // This recovery only serves authenticated, non-root shells.
++    return true;
++#else
+     // The properties that affect `adb root` and `adb unroot` are ro.secure and
+     // ro.debuggable. In this context the names don't make the expected behavior
+     // particularly obvious.
+@@ -94,6 +98,7 @@
+     }
+
+     return drop;
++#endif
+ }
+
+ static void drop_privileges(int server_port) {
+@@ -170,7 +175,7 @@
+ }
+ #endif
+
+-static void setup_adb(const std::vector<std::string>& addrs) {
++[[maybe_unused]] static void setup_adb(const std::vector<std::string>& addrs) {
+ #if defined(__ANDROID__)
+     // Get the first valid port from addrs and setup mDNS.
+     int port = -1;
+@@ -212,19 +217,15 @@
+     adbd_cloexec_auth_socket();
+
+ #if defined(__ANDROID__)
++#if defined(__ANDROID_RECOVERY__)
++    // An unlocked bootloader does not identify a trusted USB host.
++    auth_required = true;
++#else
+     bool device_unlocked = android::base::GetProperty("ro.boot.verifiedbootstate", "") == "orange";
+     if (device_unlocked || __android_log_is_debuggable()) {
+-#if defined(__ANDROID_RECOVERY__)
+-        auth_required = false;  // Bypass authorization when the device transitions to
+-        // fastbootd (from recovery). A corrupt userdata image can potentially
+-        // result in the device falling into rescue, and a subsequent fastboot
+-        // state should not require authorization - otherwise, it will force the
+-        // need for manual intervention(b/188703874).
+-#else
+-        // If we're on userdebug/eng or the device is unlocked, permit no-authentication.
+         auth_required = android::base::GetBoolProperty("ro.adb.secure", false);
+-#endif
+-    }
++    }
++#endif
+ #endif
+
+     // Our external storage path may be different than apps, since
+@@ -260,6 +261,13 @@
+     }
+ #endif
+
++#if defined(__ANDROID_RECOVERY__)
++    // This local recovery accepts USB only. Never fall back to a listener.
++    if (!is_usb) {
++        LOG(ERROR) << "Recovery USB interface is unavailable";
++        return 1;
++    }
++#else
+     // If one of these properties is set, also listen on that port.
+     // If one of the properties isn't set and we couldn't listen on usb, listen
+     // on the default port.
+@@ -297,6 +305,8 @@
+         setup_adb(addrs);
+     }
+
++#endif
++
+     LOG(INFO) << "adbd started";
+
+     D("adbd_main(): pre init_jdwp()");
+diff --git a/packages/modules/adb/daemon/shell_service.cpp b/packages/modules/adb/daemon/shell_service.cpp
+--- a/packages/modules/adb/daemon/shell_service.cpp
++++ b/packages/modules/adb/daemon/shell_service.cpp
+@@ -100,6 +100,10 @@
+
+ #if defined(__ANDROID__)
+ #include <selinux/android.h>
++#if defined(__ANDROID_RECOVERY__)
++#include <private/android_filesystem_config.h>
++#include <selinux/selinux.h>
++#endif
+ #endif
+
+ #include "adb.h"
+@@ -369,20 +373,22 @@
+         }
+
+ #ifdef __ANDROID_RECOVERY__
+-        // Special routine for recovery. Switch to shell domain when adbd is
+-        // is running with dropped privileged (i.e. not running as root) and
+-        // is built for the recovery mode. This is required because recovery
+-        // rootfs is not labeled and everything is labeled just as rootfs.
++        // Fail closed on the existing child error channel. Never exec as adbd.
++        if (getuid() != AID_SHELL || geteuid() != AID_SHELL || security_getenforce() != 1) {
++            WriteFdExactly(child_error_sfd, "Recovery shell requires shell UID and enforcing SELinux");
++            _Exit(1);
++        }
+         char* con = nullptr;
+-        if (getcon(&con) == 0) {
+-            if (!strcmp(con, "u:r:adbd:s0")) {
+-                if (selinux_android_setcon("u:r:shell:s0") < 0) {
+-                    LOG(FATAL) << "Could not set SELinux context for subprocess";
+-                }
+-            }
+-            freecon(con);
+-        } else {
+-            LOG(FATAL) << "Failed to get SELinux context";
++        if (getcon(&con) < 0 || !con || strcmp(con, "u:r:adbd:s0") != 0) {
++            WriteFdExactly(child_error_sfd, "Unexpected recovery ADB process context");
++            _Exit(1);
++        }
++        freecon(con);
++        if (selinux_android_setcon("u:r:shell:s0") < 0) {
++            const int error = errno;
++            WriteFdExactly(child_error_sfd, "Could not set SELinux context for subprocess: ");
++            WriteFdExactly(child_error_sfd, error ? strerror(error) : "unspecified error");
++            _Exit(1);
+         }
+ #endif
+
+diff --git a/system/sepolicy/private/adbd.te b/system/sepolicy/private/adbd.te
+--- a/system/sepolicy/private/adbd.te
++++ b/system/sepolicy/private/adbd.te
+@@ -16,7 +16,10 @@
+ # switches into shell domain using setcon() because the shell executable
+ # is not labeled as shell but as rootfs.
+ recovery_only(`
++  # An authenticated recovery shell calls setcon before exec.
++  # The target domain is still constrained by dyntransition and neverallow.
++  allow adbd self:process setcurrent;
+   domain_trans(adbd, rootfs, shell)
+   allow adbd shell:process dyntransition;
+
+   # Allows reboot fastboot to enter fastboot directly

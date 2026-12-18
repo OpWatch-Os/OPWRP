@@ -84,20 +84,12 @@ subprocess` error as stock recovery.
   switching recovery SELinux to permissive through
   `write /sys/fs/selinux/enforce 0` in `init.recovery.qcom.rc` (`on early-init`).
   The build was local only and was not pushed or released.
-- Hardware result: `adb shell` still aborted `adbd` with
-  `Could not set SELinux context for subprocess` (`SIGABRT`, exit 134). Wear OS
-  booted normally afterwards.
-- Why it did not help: second-stage init is already running in the `init` domain,
-  and Android policy denies `setenforce` there (`neverallow`); only the earliest
-  boot stage before the domain switch can change enforcing mode. The write was
-  therefore ineffective and SELinux stayed enforcing.
-- Cause of the original crash: after `adbd` drops privileges to the shell UID it
-  remains in `u:r:adbd:s0`. Its shell child calls
-  `selinux_android_setcon("u:r:shell:s0")`, which resolves to libselinux
-  `setcon()` and writes `/proc/self/attr/current`. The recovery policy lacks the
-  required `adbd -> shell` dyntransition permission, so `adbd` hits
-  `LOG(FATAL)` and aborts. `--root_seclabel=u:r:su:s0` is not involved because
-  the root branch is never taken with `ro.secure=1` and `ro.debuggable=0`.
+- The shell child still failed with a context error (SIGABRT, exit 134).
+  The global mode during the test was not measured. Wear OS booted normally.
+- On A.165, libsepol allows `adbd` to transition dynamically to `shell` and
+  denies `adbd` permission to set its current context. The latter denial also
+  appears in an archived Recovery audit log. See the [paired Android 14
+  changes and later hardware result](../contrib/recovery-adb/README.md).
 
 ## Recovery persistence and vendor restore
 
@@ -149,18 +141,10 @@ subprocess` error as stock recovery.
   starts on `sys.usb.config=adb`. Recovery service advertises recovery root
   seclabel support, but `--root_seclabel=u:r:su:s0` does not bypass ADB
   authentication and is not applied on the normal dropped-privilege path.
-- `adb shell` failure is a recovery-policy issue, not a USB or ADB
-  authorization issue on the unlocked test unit: `adbd` drops to the shell UID
-  but keeps `u:r:adbd:s0`; its shell child calls
-  `selinux_android_setcon("u:r:shell:s0")`, which requires
-  `adbd -> shell` dyntransition. Recovery policy denies it, so `adbd` logs
-  `Could not set SELinux context for subprocess` and aborts with `SIGABRT`
-  (exit 134). Both stock recovery and OPWRP show the same failure.
-- Testing `write /sys/fs/selinux/enforce 0` from second-stage init did not make
-  SELinux permissive: init has already transitioned to the `init` domain, where
-  policy denies `setenforce`; that switch is only permitted before the domain
-  transition. A real fix needs a policy rebuild with the missing transition, a
-  patched `adbd`, or menu-based diagnostics instead of an interactive shell.
+- With the stock daemon, the shell child calls `selinux_android_setcon`
+  before exec. Failure there aborts the child. An error on that path alone
+  does not establish that the parent daemon died. INFO can report the global
+  SELinux mode independently of the shell.
 - File contexts define `/adb_keys` and `/data/misc/adb`, but the extracted
   ramdisk contains no `/adb_keys`. There is no evidence the host's authorized
   key is available in recovery. ADB enumeration and key authorization are
@@ -250,9 +234,9 @@ subprocess` error as stock recovery.
 
 1. Locked bootloader acceptance of any modified recovery and a complete restore
    route. The generated image fails the stock recovery AVB digest.
-2. Working `adb shell`: the recovery policy needs the missing `adbd -> shell`
-   transition (or a patched `adbd`/menu diagnostic path). The test-only
-   permissive build did not fix the crash.
+2. Verify rejection of unknown hosts on the separate authenticated build.
+   An authorized host obtained a non-root shell with SELinux enforcing.
+   The standard build retains the stock ADB limitation.
 3. End-to-end sideload package verification and installation; only handoff and
    ADB connection were field-confirmed, and the stock sideload UI text is
    clipped on the round screen.

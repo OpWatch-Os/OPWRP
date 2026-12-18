@@ -50,8 +50,8 @@ on property:init.svc.opwrp-watchdog=stopped && property:opwrp.watchdog_armed=1
 
 PERMISSIVE_RC = b"""
 
-# Test-only diagnostic build: recovery sepolicy lacks the adbd -> shell
-# transition, so adbd's shell subprocess fails selinux_android_setcon().
+# Diagnostic only. The A.165 adbd domain lacks process setcurrent.
+# Permission for the destination shell domain is already present.
 # Switch the recovery policy to permissive before adbd starts. This does not
 # fix the policy and must never be used in a release build.
 on early-init

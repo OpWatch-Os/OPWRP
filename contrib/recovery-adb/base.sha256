@@ -1,0 +1,4 @@
+3110ba57946b6f08a0b5a27ffe3667006b424dd90557a30822c908e993e11ba6  packages/modules/adb/daemon/auth.cpp
+952c98d316a1f017a2e327d5d7e060cbb077394309341da1e00a8f7523ecdd15  packages/modules/adb/daemon/main.cpp
+a542db283ec55fe4dd1b6a5c9633ed1eb44d226c5faf1b689bc638e671aee2e7  packages/modules/adb/daemon/shell_service.cpp
+055d6f70322656a6cac3dc512d7e53f2a6fd05c9764346de1aa33111669d7f1f  system/sepolicy/private/adbd.te
