@@ -1,19 +1,228 @@
+diff --git a/packages/modules/adb/adb.cpp b/packages/modules/adb/adb.cpp
+--- a/packages/modules/adb/adb.cpp
++++ b/packages/modules/adb/adb.cpp
+@@ -169,6 +169,9 @@
+
+ void handle_offline(atransport *t)
+ {
++#if defined(__ANDROID_RECOVERY__) && !ADB_HOST
++    adbd_recovery_forget(t);
++#endif
+     if (t->GetConnectionState() == kCsOffline) {
+         LOG(INFO) << t->serial_name() << ": already offline";
+         return;
+@@ -441,6 +444,9 @@
+             case ADB_AUTH_SIGNATURE: {
+                 // TODO: Switch to string_view.
+                 std::string signature(p->payload.begin(), p->payload.end());
++#if defined(__ANDROID_RECOVERY__)
++                adbd_recovery_signature(t, signature);
++#else
+                 std::string auth_key;
+                 if (adbd_auth_verify(t->token, sizeof(t->token), signature, &auth_key)) {
+                     adbd_auth_verified(t);
+@@ -451,12 +457,17 @@
+                     if (t->failed_auth_attempts++ > 256) std::this_thread::sleep_for(1s);
+                     send_auth_request(t);
+                 }
++#endif
+                 break;
+             }
+
+             case ADB_AUTH_RSAPUBLICKEY:
++#if defined(__ANDROID_RECOVERY__)
++                adbd_recovery_prompt(t, p->payload.data(), p->payload.size());
++#else
+                 t->auth_key = std::string(p->payload.data());
+                 adbd_auth_confirm_key(t);
++#endif
+                 break;
+ #endif
+             default:
+diff --git a/packages/modules/adb/adb_auth.h b/packages/modules/adb/adb_auth.h
+--- a/packages/modules/adb/adb_auth.h
++++ b/packages/modules/adb/adb_auth.h
+@@ -58,6 +58,11 @@
+ bool adbd_auth_verify(const char* token, size_t token_size, const std::string& sig,
+                       std::string* auth_key);
+ void adbd_auth_confirm_key(atransport* t);
++#if defined(__ANDROID_RECOVERY__)
++void adbd_recovery_prompt(atransport* t, const char* data, size_t size);
++void adbd_recovery_forget(atransport* t);
++void adbd_recovery_signature(atransport* t, const std::string& sig);
++#endif
+ void adbd_notify_framework_connected_key(atransport* t);
+
+ void send_auth_request(atransport *t);
 diff --git a/packages/modules/adb/daemon/auth.cpp b/packages/modules/adb/daemon/auth.cpp
 --- a/packages/modules/adb/daemon/auth.cpp
 +++ b/packages/modules/adb/daemon/auth.cpp
-@@ -96,12 +96,23 @@
+@@ -32,6 +32,11 @@
+ #include <adb/crypto/rsa_2048_key.h>
+ #include <adb/tls/adb_ca_list.h>
+ #include <adbd_auth.h>
++#if defined(__ANDROID_RECOVERY__)
++#include <sys/socket.h>
++#include <sys/un.h>
++#include <android-base/unique_fd.h>
++#endif
+ #include <android-base/file.h>
+ #include <android-base/no_destructor.h>
+ #include <android-base/strings.h>
+@@ -95,13 +100,164 @@
+     return t;
  }
 
++#if defined(__ANDROID_RECOVERY__)
++// The USB host signs the device's challenge before sending its public key.
++// Keep bounded, short-lived proofs for this transport on the ADB event loop.
++namespace {
++using Clock = std::chrono::steady_clock;
++struct RecoveryRequest {
++    weak_ptr<atransport> owner;
++    fdevent* event = nullptr;
++    std::string key;
++    Clock::time_point expires{};
++    bool issued = false;
++    bool asked = false;
++    bool verified = false;
++    struct Proof { std::string token, signature; };
++    std::vector<Proof> proofs;
++};
++android::base::NoDestructor<RecoveryRequest> request;
++
++void ResetRequest() {
++    if (request->event) fdevent_destroy(request->event);
++    request->event = nullptr;
++    request->owner.reset();
++    request->key.clear();
++    request->proofs.clear();
++    request->issued = request->asked = request->verified = false;
++    request->expires = {};
++}
++
++bool LiveUsb(atransport* t) {
++    return t && t->type == kTransportUsb && !t->online && !t->kicked() && !t->use_tls;
++}
++
++void ChallengeIssued(atransport* t) {
++    if (!LiveUsb(t)) return;
++    if (!request->owner.get()) {
++        ResetRequest();
++        request->owner.reset(t);
++        request->expires = Clock::now() + 15s;
++    }
++    if (request->owner.get() == t && !request->asked) request->issued = true;
++}
++
++bool RecoveryPeer(int fd) {
++    ucred cred{};
++    socklen_t len = sizeof(cred);
++    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &len) ||
++        len != sizeof(cred) || cred.uid != 0) return false;
++    char ctx[80]{};
++    len = sizeof(ctx);
++    if (getsockopt(fd, SOL_SOCKET, SO_PEERSEC, ctx, &len) ||
++        static_cast<size_t>(len) >= sizeof(ctx)) return false;
++    ctx[len] = '\0';
++    return strcmp(ctx, "u:r:recovery:s0") == 0;
++}
++
++void ReadDecision(int fd, unsigned events, void*) {
++    char response[2]{};
++    auto* t = request->owner.get();
++    const bool yes = request->verified && request->asked && LiveUsb(t) &&
++            (events & FDE_READ) && !(events & FDE_TIMEOUT) &&
++            Clock::now() < request->expires &&
++            recv(fd, response, sizeof(response), MSG_DONTWAIT | MSG_TRUNC) == 1 &&
++            response[0] == 'Y';
++    if (!yes) {
++        fdevent_destroy(request->event);
++        request->event = nullptr;
++        request->key.clear();
++        request->verified = false;
++        return;
++    }
++    // A verified signature and an explicit on-device decision are both required.
++    t->auth_key = request->key;
++    t->failed_auth_attempts = 0;
++    adbd_auth_verified(t);
++    adbd_notify_framework_connected_key(t);
++    send(fd, "G", 1, MSG_NOSIGNAL);
++    ResetRequest();
++}
++}  // namespace
++
++void adbd_recovery_forget(atransport* t) {
++    if (request->owner.get() == t) ResetRequest();
++}
++
++void adbd_recovery_signature(atransport* t, const std::string& signature) {
++    if (!LiveUsb(t) || request->owner.get() != t || request->asked ||
++        !request->issued || Clock::now() >= request->expires) return;
++    request->issued = false;
++    if (request->proofs.size() >= 16 || signature.size() != ANDROID_PUBKEY_MODULUS_SIZE) return;
++    request->proofs.push_back({std::string(t->token, sizeof(t->token)), signature});
++    send_auth_request(t);
++}
++
++void adbd_recovery_prompt(atransport* t, const char* data, size_t size) {
++    if (!LiveUsb(t) || request->owner.get() != t || request->asked ||
++        request->proofs.empty() || Clock::now() >= request->expires) return;
++    request->asked = true;
++    if (size < 2 || size > 4096 || data[size - 1] != '\0' ||
++        memchr(data, '\0', size - 1)) return;
++    std::string key(data, size - 1);
++    key = key.substr(0, key.find_first_of(" \t"));
++    uint8_t bytes[ANDROID_PUBKEY_ENCODED_SIZE + 1]{};
++    if (key.size() != 4 * ((ANDROID_PUBKEY_ENCODED_SIZE + 2) / 3) ||
++        b64_pton(key.c_str(), bytes, sizeof(bytes)) != ANDROID_PUBKEY_ENCODED_SIZE) return;
++    RSA* rsa = nullptr;
++    if (!android_pubkey_decode(bytes, ANDROID_PUBKEY_ENCODED_SIZE, &rsa)) return;
++    uint8_t canonical[ANDROID_PUBKEY_ENCODED_SIZE]{};
++    const bool valid = android_pubkey_encode(rsa, canonical, sizeof(canonical)) &&
++                       memcmp(bytes, canonical, sizeof(canonical)) == 0;
++    // Use AOSP's normal RSA verification over each fresh challenge, with
++    // the same key that is about to be displayed. Never trust a key comment.
++    bool signed_key = false;
++    for (const auto& proof : request->proofs) {
++        if (valid && RSA_verify(NID_sha1, reinterpret_cast<const uint8_t*>(proof.token.data()),
++                                proof.token.size(),
++                                reinterpret_cast<const uint8_t*>(proof.signature.data()),
++                                proof.signature.size(), rsa) == 1) {
++            signed_key = true;
++            break;
++        }
++    }
++    RSA_free(rsa);
++    request->proofs.clear();
++    if (!signed_key) return;
++
++    constexpr char address[] = "opwrp.usb.approval.v1";
++    sockaddr_un addr{};
++    addr.sun_family = AF_UNIX;
++    memcpy(addr.sun_path + 1, address, sizeof(address) - 1);
++    android::base::unique_fd sock(socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0));
++    if (sock.get() < 0 ||
++        connect(sock.get(), reinterpret_cast<sockaddr*>(&addr),
++                offsetof(sockaddr_un, sun_path) + sizeof(address)) ||
++        !RecoveryPeer(sock.get())) return;
++    uint8_t digest[SHA256_DIGEST_LENGTH];
++    SHA256(bytes, ANDROID_PUBKEY_ENCODED_SIZE, digest);
++    if (send(sock.get(), digest, sizeof(digest), MSG_NOSIGNAL) != sizeof(digest)) return;
++    request->key = std::move(key);
++    request->verified = true;
++    request->expires = Clock::now() + 65s;
++    request->event = fdevent_create(sock.release(), ReadDecision, nullptr);
++    fdevent_set(request->event, FDE_READ);
++    fdevent_set_timeout(request->event, 65s);
++}
++#endif
++
  static void IteratePublicKeys(std::function<bool(std::string_view public_key)> f) {
 +#if defined(__ANDROID_RECOVERY__)
-+    // A single owner-provisioned public key in the local recovery ramdisk.
-+    // The existing AOSP verifier still authenticates the host signature.
-+    std::string line;
-+    if (!android::base::ReadFileToString("/adb_keys", &line)) return;
-+    if (!line.empty() && line.back() == '\n') line.pop_back();
-+    if (line.empty() || line.find_first_of("\r\n") != std::string::npos ||
-+        line.find('\0') != std::string::npos) return;
-+    f(line);
++    // No implicit trust from the ramdisk, /data or a previous connection.
++    (void)f;
 +#else
      adbd_auth_get_public_keys(
              auth_ctx,
@@ -25,7 +234,7 @@ diff --git a/packages/modules/adb/daemon/auth.cpp b/packages/modules/adb/daemon/
  }
 
  bssl::UniquePtr<STACK_OF(X509_NAME)> adbd_tls_client_ca_list() {
-@@ -246,7 +257,9 @@
+@@ -246,7 +402,9 @@
      cb.key_authorized = adbd_auth_key_authorized;
      cb.key_removed = adbd_key_removed;
      auth_ctx = adbd_auth_new(&cb);
@@ -35,7 +244,25 @@ diff --git a/packages/modules/adb/daemon/auth.cpp b/packages/modules/adb/daemon/
      std::thread([]() {
          adb_thread_setname("adbd auth");
          adbd_auth_run(auth_ctx);
-@@ -283,6 +296,11 @@
+@@ -258,10 +416,17 @@
+     LOG(INFO) << "Calling send_auth_request...";
+
+     if (!adbd_auth_generate_token(t->token, sizeof(t->token))) {
++#if defined(__ANDROID_RECOVERY__)
++        adbd_recovery_forget(t);
++        t->Kick();
++#endif
+         PLOG(ERROR) << "Error generating token";
+         return;
+     }
+
++#if defined(__ANDROID_RECOVERY__)
++    ChallengeIssued(t);
++#endif
+     apacket* p = get_apacket();
+     p->msg.command = A_AUTH;
+     p->msg.arg0 = ADB_AUTH_TOKEN;
+@@ -283,6 +448,11 @@
  }
 
  void adbd_auth_confirm_key(atransport* t) {
@@ -47,6 +274,20 @@ diff --git a/packages/modules/adb/daemon/auth.cpp b/packages/modules/adb/daemon/
      LOG(INFO) << "prompting user to authorize key";
      t->AddDisconnect(&adb_disconnect);
      if (adbd_auth_prompt_user_with_id) {
+diff --git a/packages/modules/adb/daemon/usb.cpp b/packages/modules/adb/daemon/usb.cpp
+--- a/packages/modules/adb/daemon/usb.cpp
++++ b/packages/modules/adb/daemon/usb.cpp
+@@ -775,6 +775,10 @@
+
+         atransport* transport = new atransport();
+         transport->serial = "UsbFfs";
++#if defined(__ANDROID_RECOVERY__)
++        // Only the FunctionFS transport may request on-watch approval.
++        transport->type = kTransportUsb;
++#endif
+         std::promise<void> destruction_notifier;
+         std::future<void> future = destruction_notifier.get_future();
+         transport->SetConnection(std::make_unique<UsbFfsConnection>(
 diff --git a/packages/modules/adb/daemon/main.cpp b/packages/modules/adb/daemon/main.cpp
 --- a/packages/modules/adb/daemon/main.cpp
 +++ b/packages/modules/adb/daemon/main.cpp

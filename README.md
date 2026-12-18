@@ -65,9 +65,10 @@ stock A.165 recovery restore available via fastboot.
 ## Field-tested status (unlocked A.165)
 
 Results below cover OPWRP v0.1.0 and the earlier diagnostic build.
-A separate [authenticated Android 14 build](contrib/recovery-adb/README.md)
-returned UID 2000 in the shell domain with SELinux enforcing on one unlocked
-A.165 watch. The default build still uses the stock daemon and policy.
+The [authenticated Android 14 build](contrib/recovery-adb/README.md)
+displays a USB key fingerprint on the watch. DENY is the default.
+ALLOW ONCE grants a non-root shell for one connection. Reconnecting
+requires a new decision. The standard build retains the stock daemon and policy.
 
 | Area                                             | Result                                                                                                                       |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |

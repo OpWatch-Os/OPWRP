@@ -85,7 +85,7 @@ that run was not measured. INFO now reads the current state directly.
 
 A separate [Android 14 build](../contrib/recovery-adb/README.md) required
 host authentication and used a Recovery-specific policy change. Three shell
-requests in the same session returned UID 2000, `u:r:shell:s0` and Enforcing.
+requests with on-watch approval across two connections returned UID 2000, `u:r:shell:s0` and Enforcing.
 INFO showed the same mode. Stock Recovery returned on the next Wear OS boot.
 
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with

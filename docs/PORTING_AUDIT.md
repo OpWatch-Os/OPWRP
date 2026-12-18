@@ -234,7 +234,7 @@ subprocess` error as stock recovery.
 
 1. Locked bootloader acceptance of any modified recovery and a complete restore
    route. The generated image fails the stock recovery AVB digest.
-2. Verify rejection of unknown hosts on the separate authenticated build.
+2. Verify the prompt with a second PC. DENY and reconnect blocked access on the original PC.
    An authorized host obtained a non-root shell with SELinux enforcing.
    The standard build retains the stock ADB limitation.
 3. End-to-end sideload package verification and installation; only handoff and

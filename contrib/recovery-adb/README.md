@@ -1,6 +1,6 @@
 # Authenticated ADB shell on OPWWE251 A.165
 
-**Tested once on one unlocked 46 mm watch with a private recovery build.** The regular OPWRP build still uses the stock daemon and policy. This directory contains a source patch for Android 14 developers and offline tests. It contains no image or host keys.
+**On-watch consent tested on one unlocked 46 mm watch and one PC.** The regular OPWRP build still uses the stock daemon and policy. This directory contains a source patch for Android 14 developers and offline tests. It contains no image or host keys.
 
 ## What was measured
 
@@ -13,9 +13,15 @@ In the [Android 14 shell child](https://android.googlesource.com/platform/packag
 | adbd self, process setcurrent | denied | allowed |
 | adbd to shell, process dyntransition | allowed | allowed |
 
-The device test used a source-built 32-bit daemon and the watch's A.165 recovery libraries. The compiled recovery policy stayed at version 30. The normalized policy comparison showed one added permission and no new destination domain. A private ramdisk contained one owner-approved ADB **public** key. The regular menu, USB configuration, watchdog and stock restoration mechanism were retained.
+The device test used a source-built 32-bit daemon and the watch's A.165 recovery libraries. The compiled recovery policy stayed at version 30. The normalized policy comparison showed one added permission and no new destination domain. The first prototype used a PC-specific public key. The current build contains no host keys.
 
-Three independent requests in the same Recovery session returned the following values. The checksums of the running image's daemon, menu and policy matched the local build. The tester also saw **SELINUX ENFORCING** in INFO.
+## On-watch consent
+
+USB ADB starts on entry. A verified USB host triggers a 60-second prompt. The displayed SHA-256 fingerprint is over the binary Android public key, excluding its textual comment. Compare all four lines with your PC before accepting. A short crown press or scroll changes the selection. The bottom button confirms. DENY is selected initially. Timeout, invalid input and a lost connection leave the PC unauthorized.
+
+On the test watch, `adb shell` was blocked before approval and remained blocked after DENY. With a fresh connection, ALLOW ONCE granted a shell. Two commands worked on that connection. A host-side ADB reconnect revoked access, the prompt came back and a new ALLOW ONCE was needed. No host key is written to storage.
+
+Three requests across two approvals returned the following values. The checksums of the running image's daemon, menu and policy matched the local build. The user saw USB AUTHORIZED after approval.
 
 ```text
 $ adb shell 'id -u; id -Z; getenforce'
@@ -30,11 +36,11 @@ Wear OS booted normally. The stock Recovery returned automatically. The hashes o
 
 Use the [paired patch](android14-recovery.patch) in an isolated Android 14 product checkout. Paths are relative to the Android source root. The guards apply to recovery builds in that checkout. The patch also affects other devices if built from the same tree. Keep the platform changes together.
 
-- **Authentication.** The [stock Recovery branch](https://android.googlesource.com/platform/packages/modules/adb/+/0c88a54d6300ddc98f27bfc3ade96190b53b7c86/daemon/main.cpp#215) can skip authorization on unlocked devices. This version requires host authentication, limits the transport to USB, and declines interactive key enrollment. It accepts a single line from a regular, read-only `/adb_keys` file in the private ramdisk. The existing AOSP signature verifier checks the host. Missing or invalid input must leave the host unauthorized.
+- **Authentication.** The [stock Recovery branch](https://android.googlesource.com/platform/packages/modules/adb/+/0c88a54d6300ddc98f27bfc3ade96190b53b7c86/daemon/main.cpp#215) can skip authorization on unlocked devices. The paired version requires USB host authentication. It verifies the signature on a fresh challenge from the active transport before passing a SHA-256 fingerprint to the menu. The private key stays on the PC. The two processes check kernel peer credentials and SELinux labels on a local socket. A positive response is valid only for the pending transport and its current request. A closed socket, timeout, malformed response or disconnected transport cannot grant access.
 - **Privileges.** The daemon drops privileges in Recovery. The shell child requires UID 2000, enforcing mode and the expected source context. It reports errors to the parent and exits on failure. It never falls back to running the command as the daemon.
 - **Policy.** The Recovery rule allows the daemon to set its current context. The existing destination restrictions still apply. Do not pair this policy change with the stock daemon. Keep normal platform policy checks enabled.
 
-A maintainer building a private test base must provision their own trusted public key. Never ship a shared key, private key or personalized image. The standard OPWRP packer reuses the supplied base. Applying the menu change alone adds the INFO readout without changing host trust.
+The regular OPWRP packer reuses the supplied base. The tested image combines this menu with the paired Android source changes and the A.165 recovery policy delta. Do not mix the policy change with a stock daemon or embed a PC key. A daemon with no matching approval UI leaves access closed.
 
 ## Revisions and offline tests
 
@@ -43,7 +49,7 @@ A maintainer building a private test base must provision their own trusted publi
 | platform/packages/modules/adb | `0c88a54d6300ddc98f27bfc3ade96190b53b7c86` |
 | platform/system/sepolicy | `7595d4f4c36d27150d247701f3f87fb512b68d18` |
 
-The on-watch build was cross-compiled with NDK r28c for armv7a, API 34. This was a targeted component build using the A.165 base. A full Soong product build has not been run. `base.sha256` records the four source files before the changes.
+The on-watch build was cross-compiled with NDK r28c for armv7a, API 34. This was a targeted component build using the A.165 base. A full Soong product build has not been run. `base.sha256` records the seven source files before the changes.
 
 From a trusted Android checkout, with `REVIEW` set to the absolute path of this directory, check the revisions and the patch before applying it.
 
@@ -66,6 +72,13 @@ cc -O2 -Wall -Wextra -Werror "$REVIEW/policy-check.c" "$(cc -print-file-name=lib
 ./policy-check "$RECOVERY_POLICY_FILE"
 ```
 
+The UI state checks use local socket pairs and a mock clock. From the OPWRP root, with `DRM_INCLUDE` pointing to a directory containing `drm/drm.h`, run
+
+```sh
+cc -std=gnu11 -Itests/include -I"$DRM_INCLUDE" tests/usb_consent_test.c -lm -o /tmp/opwrp-consent-test
+/tmp/opwrp-consent-test
+```
+
 ## Still open
 
-Test rejection of an untrusted host on separate hardware before distribution. The on-watch test covered one trusted PC. The regular ADB transport, fastbootd and sideload have different code paths. Fastbootd and sideload were tested on the earlier release only. Locked bootloaders, other firmware and emergency rollback are outside this result.
+Test with a second physical PC, other host platform-tools versions and a cable disconnect during the prompt. Fastbootd and sideload were tested on the earlier release only. Locked bootloaders, other firmware and emergency rollback are outside this result.
