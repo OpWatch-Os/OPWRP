@@ -65,6 +65,12 @@ after a Wear OS boot without manual flashing, and `adb shell id -u` crashing
 enumeration. Treat `adb shell` as unreliable in stock recovery and do not assume
 a custom recovery persists across a Wear OS boot.
 
+An OPWRP v0.1.0 field test on an unlocked A.165 unit booted straight into the
+menu; display and crown navigation worked, WEAR OS reboot succeeded, and ADB
+enumerated as recovery `18d1:d001`. `adb shell`, fastbootd and sideload remain
+untested. `vendor_flash_recovery` ran 29.6 s (status 0) and restored stock
+recovery after the Wear OS boot.
+
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with
 recovery root-seclabel support but still requires a trusted host key. The
 ramdisk has a file-context rule for `/adb_keys`, but the extracted ramdisk has
@@ -84,8 +90,9 @@ package transfer or install was exercised.
 Configfs is selected by the Qualcomm recovery rc during `on init`; stock init
 sets configfs 0 on `early-init`, then constructs the configfs gadget on `fs`
 when the Qualcomm rc has set it to 1. OPWRP requests ADB on `post-fs`, after
-the FunctionFS mount action. Live confirmation is still needed for UDC
-readiness, host enumeration, and ADB key authorization.
+the FunctionFS mount action. Live field test confirmed ADB enumeration as
+recovery `18d1:d001`; `adb shell`, ADB authorization, fastbootd and sideload
+remain untested.
 
 ## Optional live read-only commands
 

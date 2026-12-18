@@ -5,7 +5,7 @@
 | Area            | Verified observation                                                                                                                                                                                                                                                                                    | Status / implementation                                                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Build           | Fingerprint `OnePlus/OPWWE251/OPWWE251:14/AW2A.240903.001.A3.OPWWE251_11_A.165.260910/01:user/release-keys`, patch `2026-08-01`.                                                                                                                                                                        | Current target capture is A.165. Earlier full recovery extraction is from A.127.                                                                                                                        |
-| Lock            | `ro.boot.flash.locked=1`, verified boot green, `ro.oem_unlock_supported` empty, `sys.oem_unlock_allowed=0`.                                                                                                                                                                                             | Modified-image acceptance remains unverified and locked-state risk remains.                                                                                                                             |
+| Lock            | `ro.boot.flash.locked=1`, verified boot green, `ro.oem_unlock_supported` empty, `sys.oem_unlock_allowed=0`.                                                                                                                                                                                             | Locked-state risk remains; an unlocked A.165 field test accepted a stale AVB footer and booted OPWRP v0.1.0.                                                                                            |
 | Privileges      | `su` not found/inaccessible; live cmdline, `/dev/dri` and misc reads blocked.                                                                                                                                                                                                                           | No claims about live kernel command line, DRM node or BCB bytes.                                                                                                                                        |
 | Buttons         | `qpnp_pon` event1: crown click KEY_VOLUMEDOWN=114, ~126ms DOWN/UP; bottom button KEY_POWER=116, clean ~101–102ms pairs. `gpio-keys` emitted nothing for either.                                                                                                                                         | Defaults are crown click=next and bottom=select. Both codes configurable.                                                                                                                               |
 | Crown rotation  | `oplus_crown` event3 emits signed int32 REL_WHEEL=8 at ~65Hz / 15.4ms. Direction A: 35 events/~0.61s, +1..+11, sum+103; ~174ms later one -1 recoil. Direction B: 41 events/~0.69s, -12..-1, sum-107. Supplied assumption positive=down.                                                                 | Configurable 30-unit threshold and inversion; direction reset, 120ms quiet timeout, 350ms recoil damping. Simulation covers thresholds, both burst sums, reversal, inversion, and delayed -1.           |
@@ -54,6 +54,17 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
 - The reporter had not yet tested OPWRP. The hardware acceptance and recovery
   content status of the OPWRP image itself remain untested.
 
+## OPWRP v0.1.0 hardware field test (unlocked A.165)
+
+- OPWRP v0.1.0 was flashed via fastboot and booted directly into the menu.
+- Display and crown navigation worked; selecting WEAR OS rebooted the watch
+  normally.
+- The watch enumerated in `adb devices` as recovery (`18d1:d001`). `adb shell`,
+  fastbootd and sideload were not tested by this reporter.
+- `vendor_flash_recovery` ran for 29.6 s, exited with status 0, and the recovery
+  partition SHA-256 matched stock recovery again (stock recovery restored itself
+  after the Wear OS boot).
+
 ## Recovery image / ABI / AVB
 
 - OPW3 recovery partition is 71,303,168 bytes. EDL recovery is Android boot
@@ -67,8 +78,9 @@ area and must not be overwritten. OPWRP's 32-byte command-field write at offset
   key ID `1867aff7b451b4dc379c4ac0b19242fc9e06d5f3`. The offline image retains
   the footer bytes. `avbtool verify_image` validates the embedded footer
   signature but correctly rejects the changed recovery-body digest.
-- Captured live boot state is locked and green. No modified-image acceptance,
-  recovery restore path or complete EDL restore is demonstrated.
+- The captured live boot state is locked and green; the unlocked field tests
+  accepted modified recovery images carrying a stale AVB footer. No complete
+  EDL restore path is demonstrated by that test.
 - Service recovery differs from EDL recovery: SHA-256
   `1dd47dc24b164422f708a1224180c4dcdfd48eea2c5a384e99209519ce3cdb2d`, AVB
   key ID `2597c218aae470a130f61162feaae70afd97f011`. EDL recovery SHA-256 is

@@ -3,7 +3,7 @@
 **Experimental recovery port for OnePlus Watch 3 (`OPWWE251`, Qualcomm Monaco / SW5100).**
 
 > [!WARNING]
-> **UNTESTED ON HARDWARE — DO NOT FLASH ON A LOCKED DEVICE.**  
+> **EXPERIMENTAL — basic hardware boot tested on one unlocked A.165 unit; advanced features remain untested. DO NOT FLASH ON A LOCKED DEVICE.**
 > The built image has a copied AVB footer whose signature is intact but whose
 > recovery digest is **stale** (the ramdisk is modified). The watch is
 > non-A/B and `fastboot boot` is not available, so a broken recovery can leave
@@ -12,48 +12,48 @@
 
 ## Supported devices
 
-| Device                           | Status                                                     |
-| -------------------------------- | ---------------------------------------------------------- |
-| **OnePlus Watch 3 (`OPWWE251`)** | **Current target — experimental and untested on hardware** |
-| OnePlus Watch 2 (`OPWWE231`)     | Planned — not supported yet                                |
-| OnePlus Watch 2R                 | Planned — not supported yet                                |
-| OnePlus Watch 4                  | Planned — not supported yet                                |
+| Device                           | Status                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **OnePlus Watch 3 (`OPWWE251`)** | **Current target — experimental; basic boot/menu field-tested on unlocked A.165, advanced features untested** |
+| OnePlus Watch 2 (`OPWWE231`)     | Planned — not supported yet                                                                                   |
+| OnePlus Watch 2R                 | Planned — not supported yet                                                                                   |
+| OnePlus Watch 4                  | Planned — not supported yet                                                                                   |
 
 Only the OnePlus Watch 3 (`OPWWE251`) image is currently built. Do not use this
 recovery port or its images on any other watch model.
 
 ## At a glance
 
-| Item               | Value                                                        |
-| ------------------ | ------------------------------------------------------------ |
-| Device             | OnePlus Watch 3 `OPWWE251`                                   |
-| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                     |
-| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)  |
-| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                   |
-| Kernel             | ARM64 `5.15.185` on A.165                                    |
-| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition       |
-| Status             | **Offline build + host simulation; no hardware testing yet** |
-| Mounted partitions | Single-slot / non-A/B                                        |
+| Item               | Value                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Device             | OnePlus Watch 3 `OPWWE251`                                                                            |
+| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                              |
+| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                           |
+| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                            |
+| Kernel             | ARM64 `5.15.185` on A.165                                                                             |
+| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                |
+| Status             | **Basic hardware test passed on one unlocked A.165 unit; ADB shell, fastbootd and sideload untested** |
+| Mounted partitions | Single-slot / non-A/B                                                                                 |
 
 ## Estimated chances (engineering estimates, not measurements)
 
 Assuming: **unlocked bootloader**, flashing **only `recovery`**, and a verified
 stock A.165 recovery restore available via fastboot.
 
-| Goal                                        |                                                                                                   Estimate |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------: |
-| `fastboot flash recovery` succeeds          |                                                                                                 **98–99%** |
-| Bootloader accepts image (stale AVB footer) | **95%+ on unlocked — field-confirmed once with a different modified recovery; OPWRP image still untested** |
-| Recovery boots to the menu                  |                                                                                                 **80–90%** |
-| Menu visible on 466×466 display             |                                                                                                 **75–85%** |
-| Buttons + crown work                        |                                                                                     **85–95%** conditional |
-| Working menu: screen + controls             |                                                                                                 **65–80%** |
-| ADB enumerates                              |                                                                                                 **70–85%** |
-| ADB is authorized                           |                                                                                                 **25–40%** |
-| Fastbootd works                             |                                                                                                 **50–70%** |
-| End-to-end sideload works                   |                                                                                                 **45–60%** |
-| Full OPWRP on first try                     |                                                                                                 **20–35%** |
-| Full OPWRP after one log/iteration          |                                                                                                 **60–80%** |
+| Goal                                        |                                                                   Estimate |
+| ------------------------------------------- | -------------------------------------------------------------------------: |
+| `fastboot flash recovery` succeeds          |                                                 **~99% (field-confirmed)** |
+| Bootloader accepts image (stale AVB footer) | **95%+ on unlocked — field-confirmed with OPWRP v0.1.0 on unlocked A.165** |
+| Recovery boots to the menu                  |                                         **~90–95% (field-confirmed once)** |
+| Menu visible on 466×466 display             |                                            **~90% (field-confirmed once)** |
+| Buttons + crown work                        |                                **~90% (crown navigation field-confirmed)** |
+| Working menu: screen + controls             |                                         **~85–90% (field-confirmed once)** |
+| ADB enumerates                              |                          **~85–95% (field-confirmed: 18d1:d001 recovery)** |
+| ADB is authorized                           |                                                                 **25–40%** |
+| Fastbootd works                             |                                                                 **50–70%** |
+| End-to-end sideload works                   |                                                                 **45–60%** |
+| Full OPWRP on first try                     |                                                                 **30–45%** |
+| Full OPWRP after one log/iteration          |                                                                 **60–80%** |
 
 | Brick risk                                          |    Estimate |
 | --------------------------------------------------- | ----------: |
@@ -188,9 +188,11 @@ use the host-compiled real renderer fallback.
 ## First hardware try (unlocked + sacrificial unit only)
 
 > [!CAUTION]
-> **UNTESTED.** Do not flash the primary watch until a stock recovery restore
-> has been demonstrated on the same unlocked unit. `fastboot boot` is unsupported
-> by this bootloader, and there are no volume keys for a fallback fastboot menu.
+> **Basic boot/menu tested on one unlocked A.165 unit; advanced features
+> (ADB shell, fastbootd, sideload) still untested.** Do not flash the primary
+> watch until a stock recovery restore has been demonstrated on the same unlocked
+> unit. `fastboot boot` is unsupported by this bootloader, and there are no
+> volume keys for a fallback fastboot menu.
 
 Check/make a stock A.165 backup first, then:
 
@@ -221,6 +223,14 @@ a0659108a5f96cb175dfac2e9287c7785015e3963f53de8523e075e7ea09ff4e
 > `vendor_flash_recovery` restoring stock recovery on Android boot. `adb shell`
 > in stock recovery crashed `adbd` with `Could not set SELinux context for
 subprocess`; USB enumeration does not imply a usable shell.
+
+> [!NOTE]
+> **OPWRP v0.1.0 field test (unlocked OPWWE251, A.165):** flashed via fastboot
+> and booted straight into the menu. Display and crown navigation worked;
+> selecting WEAR OS rebooted the watch normally. The watch enumerated in
+> `adb devices` as recovery (`18d1:d001`); `adb shell`, fastbootd and sideload
+> were not tested. `vendor_flash_recovery` ran for 29.6 s, exited 0 and restored
+> stock recovery (SHA-256 matches stock).
 
 The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
 not guaranteed for every image. Do not flash on a locked bootloader.
