@@ -1,0 +1,281 @@
+# OPWRP — OnePlus Watch Recovery Project
+
+**Experimental recovery port for OnePlus Watch 3 (`OPWWE251`, Qualcomm Monaco / SW5100).**
+
+> [!WARNING]
+> **UNTESTED ON HARDWARE — DO NOT FLASH ON A LOCKED DEVICE.**  
+> The built image has a copied AVB footer whose signature is intact but whose
+> recovery digest is **stale** (the ramdisk is modified). The watch is
+> non-A/B and `fastboot boot` is not available, so a broken recovery can leave
+> the device with no normal ADB/fastboot path. Test only on an unlocked,
+> sacrificial unit with a verified stock-recovery restore.
+
+## Supported devices
+
+| Device                           | Status                                                     |
+| -------------------------------- | ---------------------------------------------------------- |
+| **OnePlus Watch 3 (`OPWWE251`)** | **Current target — experimental and untested on hardware** |
+| OnePlus Watch 2 (`OPWWE231`)     | Planned — not supported yet                                |
+| OnePlus Watch 2R                 | Planned — not supported yet                                |
+| OnePlus Watch 4                  | Planned — not supported yet                                |
+
+Only the OnePlus Watch 3 (`OPWWE251`) image is currently built. Do not use this
+recovery port or its images on any other watch model.
+
+## At a glance
+
+| Item               | Value                                                        |
+| ------------------ | ------------------------------------------------------------ |
+| Device             | OnePlus Watch 3 `OPWWE251`                                   |
+| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                     |
+| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)  |
+| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                   |
+| Kernel             | ARM64 `5.15.185` on A.165                                    |
+| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition       |
+| Status             | **Offline build + host simulation; no hardware testing yet** |
+| Mounted partitions | Single-slot / non-A/B                                        |
+
+## Estimated chances (engineering estimates, not measurements)
+
+Assuming: **unlocked bootloader**, flashing **only `recovery`**, and a verified
+stock A.165 recovery restore available via fastboot.
+
+| Goal                                        |               Estimate |
+| ------------------------------------------- | ---------------------: |
+| `fastboot flash recovery` succeeds          |             **98–99%** |
+| Bootloader accepts image (stale AVB footer) |             **85–95%** |
+| Recovery boots to the menu                  |             **80–90%** |
+| Menu visible on 466×466 display             |             **75–85%** |
+| Buttons + crown work                        | **85–95%** conditional |
+| Working menu: screen + controls             |             **65–80%** |
+| ADB enumerates                              |             **70–85%** |
+| ADB is authorized                           |             **25–40%** |
+| Fastbootd works                             |             **50–70%** |
+| End-to-end sideload works                   |             **45–60%** |
+| Full OPWRP on first try                     |             **20–35%** |
+| Full OPWRP after one log/iteration          |             **60–80%** |
+
+| Brick risk                                          |    Estimate |
+| --------------------------------------------------- | ----------: |
+| Hard brick / permanent loss of fastboot             |   **<1–2%** |
+| Serious issue needing EDL/testpoints                |   **~2–5%** |
+| Soft fail (no recovery, restore stock via fastboot) | **~10–20%** |
+
+## Screenshots
+
+Generated from the **actual C UI renderer** (`src/opwrp-menu.c` + `src/ui.h`) compiled
+for the host and run in `--sim` mode. Pixels are real renderer output, not mockups.
+The superellipse/round mask is applied using the verified 466×466 panel geometry
+(radius 233, center 233,233).
+
+![Contact sheet](docs/images/contact_sheet.png)
+
+| Boot / ADB active                                      | Crown click (KEY_VOLUMEDOWN)                                 | Crown burst + recoil damping                               |
+| ------------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------- |
+| <img src="docs/images/boot_adb_round.png" width="220"> | <img src="docs/images/key_volumedown_round.png" width="220"> | <img src="docs/images/crown_recoil_round.png" width="220"> |
+
+| Fastbootd USB request                                             | Sideload handoff                                                 | INFO screen                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| <img src="docs/images/fastbootd_requested_round.png" width="220"> | <img src="docs/images/sideload_requested_round.png" width="220"> | <img src="docs/images/info_status_round.png" width="220"> |
+
+Additional raw and round-masked PNGs are generated under `build/screenshots/`
+by the PC test helper. Selected copies are tracked in `docs/images/`.
+
+## Features
+
+- **OPWRP menu** on the round 466×466 display with round-panel clipping.
+- **Controls verified from A.165 Android telemetry:**
+  - crown click = `KEY_VOLUMEDOWN` (114) — navigate;
+  - bottom button = `KEY_POWER` (116) — select;
+  - `oplus_crown` `EV_REL REL_WHEEL` (8) — signed accumulator with configurable
+    step threshold, polarity inversion, direction reset and recoil damping.
+- **USB bring-up:** explicitly sets the verified A.165 UDC
+  (`4e00000.dwc3`) before requesting `sys.usb.config=adb`, because
+  `ro.boot.usbcontroller` is absent on the live unit.
+- **Fastbootd toggle:** requests `none` → `fastboot`, reusing stock init handlers.
+- **ADB sideload handoff:** clears/verifies BCB, releases the display and execs
+  the stock `/system/bin/recovery --sideload` so stock recovery starts minadbd
+  and handles package streaming/verification/install.
+- **BCB safety:** reads/clears only the configurable 32-byte
+  `bootloader_message.command` field (default offset 0). Does not touch the
+  OEM marker at `misc+0x80c0`.
+- **Watchdog:** init-supervised deadman with heartbeat, stuck/grace/idle/session/battery
+  checks; refuses to reboot if BCB clear cannot be confirmed.
+- **Exit paths:** `sys.powerctl` only; no raw `reboot()` (recovery SELinux lacks
+  `sys_boot`).
+- **No in-menu flashing:** menu actions do not write `boot`, `vbmeta` or other
+  partitions.
+
+## Verified A.165 telemetry used by this port
+
+- Fingerprint: `OnePlus/OPWWE251/OPWWE251:14/AW2A.240903.001.A3.OPWWE251_11_A.165.260910/01:user/release-keys`
+- Locked references: `ro.boot.flash.locked=1`, `ro.boot.verifiedbootstate=green`,
+  `ro.boot.vbmeta.device_state=locked`; `ro.boot.slot_suffix` absent (non-A/B).
+- Display: single 466×466 @ 60.000004 Hz mode, density 320, colorMode 0,
+  round panel radii 233 centered at 233,233. DRM: `card0`, `card0-DSI-1`,
+  `sde-crtc-0`, `renderD128`, backlight `panel0-backlight`.
+- Inputs: `event1 qpnp_pon` (`KEY_VOLUMEDOWN` 114 / `KEY_POWER` 116),
+  `event3 oplus_crown` (`REL_WHEEL` 8, signed deltas).
+- USB: `sys.usb.controller=4e00000.dwc3`, UDC `/sys/class/udc/4e00000.dwc3`;
+  `ro.boot.usbcontroller` is absent in live props.
+- Block map: `recovery -> mmcblk0p16`, `misc -> mmcblk0p31`,
+  `boot -> p13`, `init_boot -> p58`, `vendor_boot -> p57`, `dtbo -> p27`,
+  `vbmeta -> p48`, `vbmeta_system -> p15`, `super -> p14`.
+- **EDL dump confirmation:** all boot-related partitions match the A.165 backup
+  hashes byte-for-byte, including `recovery` (`a0659108…`).
+- **`misc` dump:** 1 MiB; first 2048 bytes are all zero (BCB command empty).
+  Only non-zero region is 5 bytes at `0x80c0`: `01 72 6f 6d 73` (`0x01` + `roms`,
+  an OEM/bootloader marker outside the BCB). Do not overwrite it.
+
+Full findings: [`docs/PORTING_AUDIT.md`](docs/PORTING_AUDIT.md).  
+Live read-only checks: [`docs/LIVE_CHECKS.md`](docs/LIVE_CHECKS.md).
+
+## Build and verification (offline)
+
+Requirements: Android NDK, Python 3, Pillow, `avbtool`, a stock A.165 recovery dump.
+
+```sh
+./tools/build.sh /path/to/stock/recovery.img
+```
+
+If the NDK is elsewhere:
+
+```sh
+ANDROID_NDK_BIN=/path/to/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin \
+  ./tools/build.sh /path/to/stock/recovery.img
+```
+
+The build script:
+
+1. compiles the static ARM32 menu;
+2. packs only the modified ramdisk into the stock recovery image while preserving
+   the original partition tail/footer bytes;
+3. verifies CPIO structure, parent-directory ordering, no legacy branding and
+   the AVB footer boundary (body must stay below the footer budget);
+4. confirms the copied AVB footer signature validates but its recovery body
+   digest is intentionally stale;
+5. runs the host simulation and regenerates screenshots.
+
+Current artifacts (not committed because `build/` is ignored):
+
+- `build/opwrp-menu` — static ARM32 Android binary
+- `build/opwrp-recovery-experimental.img` — 68 MiB experimental partition image
+- `build/screenshots/` — raw, round-masked and contact-sheet PNGs
+- Hashes: [`docs/SHA256SUMS.txt`](docs/SHA256SUMS.txt)
+
+## Test on a PC
+
+No watch or flash required for the UI/logic test:
+
+```sh
+./tools/test_on_pc.sh
+```
+
+Custom key sequence:
+
+```sh
+./tools/test_on_pc.sh keys 'nnp'
+```
+
+Keys: `n`/`v` = crown click, `p` = select, `+`/`-` = captured crown bursts,
+`d`/`u` = one wheel step, `~` = delayed recoil, `w` = wait.
+
+QEMU notes and the local PID-namespace command are in
+[`docs/QEMU_CAPTURE.md`](docs/QEMU_CAPTURE.md). If `qemu-arm` hits the 32-bit
+Bionic PID limit, run it under `sudo unshare -pf --mount-proc qemu-arm ...` or
+use the host-compiled real renderer fallback.
+
+## Read-only EDL dump
+
+The helper uses only `edl r` (no write/erase) and defaults to the A.165
+`fh_mcu.elf` loader:
+
+```sh
+./tools/edl_dump_a165.sh
+```
+
+Output goes to `opwrp-edl-dump/` with `misc.img`, `recovery.img`, `boot.img`,
+`init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img` and
+`vbmeta_system.img`. It verifies sizes/hashes and prints/parses the BCB fields.
+No `edl w`, `e` or `reset` is invoked.
+
+## First hardware try (unlocked + sacrificial unit only)
+
+> [!CAUTION]
+> **UNTESTED.** Do not flash the primary watch until a stock recovery restore
+> has been demonstrated on the same unlocked unit. `fastboot boot` is unsupported
+> by this bootloader, and there are no volume keys for a fallback fastboot menu.
+
+Check/make a stock A.165 backup first, then:
+
+```sh
+fastboot getvar unlocked
+fastboot flash recovery build/opwrp-recovery-experimental.img
+fastboot reboot recovery
+```
+
+Restore stock recovery if anything is wrong:
+
+```sh
+fastboot flash recovery /path/to/stock-A165-recovery.img
+```
+
+The verified A.165 stock recovery SHA-256 is:
+
+```text
+a0659108a5f96cb175dfac2e9287c7785015e3963f53de8523e075e7ea09ff4e
+```
+
+The image's AVB footer digest is stale; acceptance on an unlocked bootloader is
+not guaranteed. Do not flash on a locked bootloader.
+
+## Repository layout
+
+```text
+src/
+  opwrp-menu.c          OPWRP menu, input, DRM, USB, BCB and watchdog logic
+  ui.h                  round-screen menu/info/log layout
+  font.h                framebuffer primitives and 5x7 font with round clipping
+tools/
+  build.sh              build ARM32 menu + pack/verify + host simulation
+  pack_recovery.py      deterministic ramdisk packer with footer budget check
+  verify_recovery.py    CPIO/layout/tail/AVB-structure verifier
+  simulate.py           host-compiled real renderer + screenshot export
+  test_on_pc.sh         one-command PC test / custom keys / QEMU helper
+  edl_dump_a165.sh      read-only EDL partition dump for A.165
+tests/
+  include/sys/system_properties.h  host property API shim for simulation
+docs/
+  images/               tracked round/raw screenshots and contact sheet
+  PORTING_AUDIT.md      file-backed hardware/recovery/signing findings
+  LIVE_CHECKS.md        read-only live checks and remaining unknowns
+  QEMU_CAPTURE.md       QEMU limitations and local ARM32 capture command
+  SHA256SUMS.txt        hashes of current local build outputs
+```
+
+## Safety behavior and limits
+
+- **BCB:** clears only 32 bytes at `misc + bcb_command_offset` (default 0) and
+  validates the readback before allowing exit/reboot. Live dump confirms the
+  first 2048 bytes are zero; it does not touch the `0x80c0` OEM marker.
+- **Watchdog:** uses a heartbeat file; clears BCB before invoking init reboot.
+  If BCB cannot be confirmed cleared, it refuses to reboot. If init/ramdisk
+  never starts, no software watchdog can run.
+- **No A/B slot:** a broken recovery image can prevent normal recovery/fastboot
+  access, especially on this watch without `fastboot boot` or volume keys.
+- **Untested pieces:** recovery-mode DRM handoff, recovery key-device layout,
+  ADB authorization with `ro.adb.secure=1`, fastbootd transport, sideload
+  package install, SELinux execution, and locked/unlocked bootloader acceptance.
+- **Removed animation frames:** packer drops 88 stock update-animation frames
+  (00003–00090) to fit under the footer boundary; update animation may freeze or
+  truncate during package operations.
+- **AVB:** copied footer signature is intact but stale for the modified body.
+  No private signing key is available; no proof of bootloader acceptance.
+
+## Provenance and licensing
+
+OPWRP source code and documentation are project-authored. The recovery ramdisk
+contains stock Android/recovery components from the OnePlus A.165 image; those
+components remain under their respective owners' licenses. No root license file
+has been selected yet — review third-party redistribution rights before
+publishing binaries derived from stock firmware.

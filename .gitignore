@@ -1,0 +1,9 @@
+build/
+opwrp-edl-dump/
+opwrp-readonly/
+edl_config.json
+*.core
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/

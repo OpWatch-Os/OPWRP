@@ -1,0 +1,2 @@
+2bccf02c68d519c7569b865fa85b4fe0b3ad218b7049783f3388ec8c59b09b4d  opwrp-menu
+1a1e93110e8bfcd59470fd34d6d3d3f8fc0e5d02490dfe6ffde7c9fdf819cd55  opwrp-recovery-experimental.img
