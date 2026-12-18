@@ -467,6 +467,17 @@ static void notice(int secs, const char *fmt, ...) {
     dirty = 1;
 }
 
+static const char *recovery_selinux_mode(void) {
+    char value[8];
+    if (sim) return "SIM";
+    if (rd("/sys/fs/selinux/enforce", value, sizeof value) != 1) return "UNKNOWN";
+    if (value[0] == '1') return "ENFORCING";
+    if (value[0] == '0') return "PERMISSIVE";
+    return "UNKNOWN";
+}
+
+enum { INFO_LINES = 7 };
+
 static void info_lines(char ln[][32], const char **p) {
     char b[32];
     int ch = 0, cap = batt(&ch), n = 0;
@@ -478,6 +489,7 @@ static void info_lines(char ln[][32], const char **p) {
     snprintf(ln[++n], 32, "DISPLAY TRY %d", disp_tries);
     snprintf(ln[++n], 32, "INPUT DEVICES %d", nin);
     snprintf(ln[++n], 32, "USB %s", usb_fastbootd ? "FASTBOOTD" : "ADB");
+    snprintf(ln[++n], 32, "SELINUX %s", recovery_selinux_mode());
     for (int i = 0; i <= n; i++) p[i] = ln[i];
 }
 
@@ -500,10 +512,10 @@ static void draw(const char *status) {
     const char *lv[LOG_LINES];
     int nlv = ring_view(lv, LOG_LINES);
     if (screen == S_INFO) {
-        char ln[6][32];
-        const char *p[6];
+        char ln[INFO_LINES][32];
+        const char *p[INFO_LINES];
         info_lines(ln, p);
-        draw_lines(p, 6, status);
+        draw_lines(p, INFO_LINES, status);
     } else draw_menu(main_items, (int)(sizeof main_items / sizeof main_items[0]), sel, top, status, lv, nlv);
 }
 
