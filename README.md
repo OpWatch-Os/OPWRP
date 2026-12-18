@@ -185,20 +185,6 @@ QEMU notes and the local PID-namespace command are in
 Bionic PID limit, run it under `sudo unshare -pf --mount-proc qemu-arm ...` or
 use the host-compiled real renderer fallback.
 
-## Read-only EDL dump
-
-The helper uses only `edl r` (no write/erase) and defaults to the A.165
-`fh_mcu.elf` loader:
-
-```sh
-./tools/edl_dump_a165.sh
-```
-
-Output goes to `opwrp-edl-dump/` with `misc.img`, `recovery.img`, `boot.img`,
-`init_boot.img`, `vendor_boot.img`, `dtbo.img`, `vbmeta.img` and
-`vbmeta_system.img`. It verifies sizes/hashes and prints/parses the BCB fields.
-No `edl w`, `e` or `reset` is invoked.
-
 ## First hardware try (unlocked + sacrificial unit only)
 
 > [!CAUTION]
@@ -252,7 +238,6 @@ tools/
   verify_recovery.py    CPIO/layout/tail/AVB-structure verifier
   simulate.py           host-compiled real renderer + screenshot export
   test_on_pc.sh         one-command PC test / custom keys / QEMU helper
-  edl_dump_a165.sh      read-only EDL partition dump for A.165
 tests/
   include/sys/system_properties.h  host property API shim for simulation
 docs/
