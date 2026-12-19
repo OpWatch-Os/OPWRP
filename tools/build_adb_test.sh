@@ -42,10 +42,9 @@ This image adds one line to init.recovery.qcom.rc:
     on early-init
         write /sys/fs/selinux/enforce 0
 
-That puts the recovery SELinux policy into permissive mode so adbd can spawn
-its shell subprocess despite the missing adbd -> shell transition. It does not
-fix the underlying policy and weakens recovery security. Use only for an
-unlocked test watch, and restore stock recovery afterwards.
+This requests permissive mode. The A.165 test still failed to launch a shell.
+Check the actual global mode in INFO. This diagnostic can weaken security.
+Use only on an unlocked test watch and restore stock recovery afterwards.
 EOF
 
 echo "Test build complete: $OUT_DIR/opwrp-recovery-adb-permissive.img"

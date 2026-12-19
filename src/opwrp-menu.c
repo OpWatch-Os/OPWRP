@@ -467,6 +467,19 @@ static void notice(int secs, const char *fmt, ...) {
     dirty = 1;
 }
 
+#include "usb_consent.h"
+
+static const char *recovery_selinux_mode(void) {
+    char value[8];
+    if (sim) return "SIM";
+    if (rd("/sys/fs/selinux/enforce", value, sizeof value) != 1) return "UNKNOWN";
+    if (value[0] == '1') return "ENFORCING";
+    if (value[0] == '0') return "PERMISSIVE";
+    return "UNKNOWN";
+}
+
+enum { INFO_LINES = 7 };
+
 static void info_lines(char ln[][32], const char **p) {
     char b[32];
     int ch = 0, cap = batt(&ch), n = 0;
@@ -478,6 +491,7 @@ static void info_lines(char ln[][32], const char **p) {
     snprintf(ln[++n], 32, "DISPLAY TRY %d", disp_tries);
     snprintf(ln[++n], 32, "INPUT DEVICES %d", nin);
     snprintf(ln[++n], 32, "USB %s", usb_fastbootd ? "FASTBOOTD" : "ADB");
+    snprintf(ln[++n], 32, "SELINUX %s", recovery_selinux_mode());
     for (int i = 0; i <= n; i++) p[i] = ln[i];
 }
 
@@ -497,13 +511,14 @@ static void leave(const char *ctl, const char *why) {
 }
 
 static void draw(const char *status) {
+    if (consent.state == CONSENT_SHOWING) { consent_draw(mono_ms()); return; }
     const char *lv[LOG_LINES];
     int nlv = ring_view(lv, LOG_LINES);
     if (screen == S_INFO) {
-        char ln[6][32];
-        const char *p[6];
+        char ln[INFO_LINES][32];
+        const char *p[INFO_LINES];
         info_lines(ln, p);
-        draw_lines(p, 6, status);
+        draw_lines(p, INFO_LINES, status);
     } else draw_menu(main_items, (int)(sizeof main_items / sizeof main_items[0]), sel, top, status, lv, nlv);
 }
 
@@ -578,6 +593,7 @@ static void activate(const struct item *it) {
 }
 
 static void move_selection(int steps) {
+    if (consent_move(mono_ms())) return;
     const int count = (int)(sizeof main_items / sizeof main_items[0]);
     while (steps > 0) {
         sel = (sel + 1) % count;
@@ -640,6 +656,7 @@ static void on_key(int code, const char *dev) {
     if (keylog) return;
     last_input = mono();
     dirty = 1;
+    if (consent_key(code, mono_ms())) return;
     if (screen == S_INFO) { screen = S_MAIN; return; }
     if (code == select_key) { activate(&main_items[sel]); return; }
     if (nav_key < 0 || code == nav_key) move_selection(1);
@@ -682,6 +699,7 @@ int main(int argc, char **argv) {
     t0 = mono();
     load_config();
     if (deadman) return deadman_main();
+    consent_listen();
 
     flog("=== OPWRP %s pid=%d sim=%d idle=%d select-key=%d nav-key=%d wheel-step=%d invert=%d",
          BUILD, (int)getpid(), sim, idle_s, select_key, nav_key, wheel_step, wheel_invert);
@@ -705,10 +723,11 @@ int main(int argc, char **argv) {
     for (;;) {
         long now = mono();
         beat(0);
+        consent_poll(mono_ms());
         if (hang_s && now - t0 >= hang_s) { flog("TEST: the menu freezes"); for (;;) sleep(100); }
         if (now - last_input >= idle_s) leave("reboot,", "idle timeout");
         const char *st = status_text(sb, sizeof sb);
-        if (dirty || strcmp(st, shown) || (screen == S_INFO && now != last_draw)) {
+        if (dirty || strcmp(st, shown) || ((screen == S_INFO || consent.state == CONSENT_SHOWING) && now != last_draw)) {
             draw(st);
             snprintf(shown, sizeof shown, "%s", st);
             dirty = 0;
@@ -718,7 +737,11 @@ int main(int argc, char **argv) {
             char k = *kp++;
             int delay_ms = k == 'w' ? 1000 : *kp == '~' ? 174 : 50;
             next_key = mono_ms() + delay_ms;
-            if (k == 'n' || k == 'v') on_key(nav_key < 0 ? KEY_VOLUMEDOWN : nav_key, "script");
+            if (sim && k == 'a') {
+                unsigned char sample[32];
+                for (int i = 0; i < 32; i++) sample[i] = (unsigned char)i;
+                consent_begin(sample, mono_ms());
+            } else if (k == 'n' || k == 'v') on_key(nav_key < 0 ? KEY_VOLUMEDOWN : nav_key, "script");
             else if (k == 'p') on_key(select_key, "script");
             else if (k == '+') on_wheel_delta(0, 103, "script-crown");
             else if (k == '-') on_wheel_delta(0, -107, "script-crown");
