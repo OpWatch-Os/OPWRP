@@ -87,6 +87,8 @@ A separate [Android 14 build](../contrib/recovery-adb/README.md) required
 host authentication and used a Recovery-specific policy change. Three shell
 requests with on-watch approval across two connections returned UID 2000, `u:r:shell:s0` and Enforcing.
 INFO showed the same mode. Stock Recovery returned on the next Wear OS boot.
+The tested image is published as `opwrp-recovery-v0.2.0.img` in the
+[OPWRP v0.2.0 release](https://github.com/OpWatch-Os/OPWRP/releases/tag/v0.2.0).
 
 Stock recovery sets `ro.adb.secure=1` and `ro.debuggable=0`. `adbd` starts with
 recovery root-seclabel support but still requires a trusted host key in the

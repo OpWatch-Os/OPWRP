@@ -14,7 +14,7 @@ partition's stock SHA-1; if the image differs, it runs `applypatch` using
 `/vendor/recovery-from-boot.p` and the boot partition to rewrite the stock
 recovery image back into the recovery partition. OPWRP flashed with
 `fastboot flash recovery` therefore gets replaced after the first Wear OS boot
-in the current v0.1.0 setup.
+in the current v0.1.0/v0.2.0 release setup.
 
 ## What the workaround does
 

@@ -236,7 +236,9 @@ subprocess` error as stock recovery.
    route. The generated image fails the stock recovery AVB digest.
 2. Verify the prompt with a second PC. DENY and reconnect blocked access on the original PC.
    An authorized host obtained a non-root shell with SELinux enforcing.
-   The standard build retains the stock ADB limitation.
+   The v0.2.0 release image uses the paired daemon/policy and is published as
+   `opwrp-recovery-v0.2.0.img`; the default source build retains the stock ADB
+   limitation.
 3. End-to-end sideload package verification and installation; only handoff and
    ADB connection were field-confirmed, and the stock sideload UI text is
    clipped on the round screen.

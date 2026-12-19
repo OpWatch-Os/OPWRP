@@ -24,37 +24,42 @@ recovery port or its images on any other watch model.
 
 ## At a glance
 
-| Item               | Value                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Device             | OnePlus Watch 3 `OPWWE251`                                                                                       |
-| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                                         |
-| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                                      |
-| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                                       |
-| Kernel             | ARM64 `5.15.185` on A.165                                                                                        |
-| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                           |
-| Status             | **Field-tested on unlocked A.165; ADB shell still crashes `adbd`; clipped stock sideload UI; power-off on dock** |
-| Mounted partitions | Single-slot / non-A/B                                                                                            |
+| Item               | Value                                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Device             | OnePlus Watch 3 `OPWWE251`                                                                                                                                |
+| SoC                | Qualcomm Snapdragon W5 / Monaco `SW5100`                                                                                                                  |
+| Target firmware    | `OPWWE251_11_A.165` (Android 14, security patch 2026-08-01)                                                                                               |
+| Userspace ABI      | 32-bit ARM (`armeabi-v7a`)                                                                                                                                |
+| Kernel             | ARM64 `5.15.185` on A.165                                                                                                                                 |
+| Recovery image     | Android boot header v4, ramdisk-only, 68 MiB partition                                                                                                    |
+| Status             | **Field-tested on unlocked A.165; v0.2.0 authenticated ADB shell tested on one watch/PC; clipped sideload UI; power-off on dock; default non-persistent** |
+| Mounted partitions | Single-slot / non-A/B                                                                                                                                     |
+
+## Releases
+
+- [OPWRP v0.2.0 — authenticated ADB shell test build](https://github.com/OpWatch-Os/OPWRP/releases/tag/v0.2.0) — prebuilt image with on-watch USB approval (tested on one unlocked A.165 watch and one PC; experimental).
+- [OPWRP v0.1.0 — Experimental OPWWE251 build](https://github.com/OpWatch-Os/OPWRP/releases/tag/v0.1.0) — first field-tested menu build; `adb shell` broken.
 
 ## Estimated chances (engineering estimates, not measurements)
 
 Assuming: **unlocked bootloader**, flashing **only `recovery`**, and a verified
 stock A.165 recovery restore available via fastboot.
 
-| Goal                                        |                                                                                          Estimate |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------: |
-| `fastboot flash recovery` succeeds          |                                                                        **~99% (field-confirmed)** |
-| Bootloader accepts image (stale AVB footer) |                        **95%+ on unlocked — field-confirmed with OPWRP v0.1.0 on unlocked A.165** |
-| Recovery boots to the menu                  |                                                                **~90–95% (field-confirmed once)** |
-| Menu visible on 466×466 display             |                                                                   **~90% (field-confirmed once)** |
-| Buttons + crown work                        |                                                       **~90% (crown navigation field-confirmed)** |
-| Working menu: screen + controls             |                                                                **~85–90% (field-confirmed once)** |
-| ADB enumerates                              |                                                 **~85–95% (field-confirmed: 18d1:d001 recovery)** |
-| `adb shell` works                           | **Field-confirmed crash (`SIGABRT`, exit 134); unresolved; permissive test build did not fix it** |
-| ADB is authorized                           |                            **not a blocker in unlocked field test; shell request reached `adbd`** |
-| Fastbootd works                             |                                                                               **field-confirmed** |
-| End-to-end sideload works                   | **handoff + ADB connection field-confirmed; stock UI text clipped; package install not reported** |
-| Full OPWRP on first try                     |                                                                                        **50–65%** |
-| Full OPWRP after one log/iteration          |                                                                                        **60–80%** |
+| Goal                                        |                                                                                                                                            Estimate |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------: |
+| `fastboot flash recovery` succeeds          |                                                                                                                          **~99% (field-confirmed)** |
+| Bootloader accepts image (stale AVB footer) |                                                                          **95%+ on unlocked — field-confirmed with OPWRP v0.1.0 on unlocked A.165** |
+| Recovery boots to the menu                  |                                                                                                                  **~90–95% (field-confirmed once)** |
+| Menu visible on 466×466 display             |                                                                                                                     **~90% (field-confirmed once)** |
+| Buttons + crown work                        |                                                                                                         **~90% (crown navigation field-confirmed)** |
+| Working menu: screen + controls             |                                                                                                                  **~85–90% (field-confirmed once)** |
+| ADB enumerates                              |                                                                                                   **~85–95% (field-confirmed: 18d1:d001 recovery)** |
+| `adb shell` works                           | **Field-confirmed in authenticated v0.2.0 image (UID 2000, `u:r:shell:s0`, Enforcing); on-watch approval required; stock/v0.1.0 base still broken** |
+| ADB is authorized                           |                                                                             **v0.2.0 requires explicit on-watch ALLOW ONCE; no host key is stored** |
+| Fastbootd works                             |                                                                                                                                 **field-confirmed** |
+| End-to-end sideload works                   |                                                   **handoff + ADB connection field-confirmed; stock UI text clipped; package install not reported** |
+| Full OPWRP on first try                     |                                                                                                                                          **50–65%** |
+| Full OPWRP after one log/iteration          |                                                                                                                                          **60–80%** |
 
 | Brick risk                                          |    Estimate |
 | --------------------------------------------------- | ----------: |
@@ -64,33 +69,35 @@ stock A.165 recovery restore available via fastboot.
 
 ## Field-tested status (unlocked A.165)
 
-Results below cover OPWRP v0.1.0 and the earlier diagnostic build.
-The [authenticated Android 14 build](contrib/recovery-adb/README.md)
-displays a USB key fingerprint on the watch. DENY is the default.
+Results below cover OPWRP v0.1.0, the earlier diagnostic build, and the
+v0.2.0 authenticated release image. The v0.2.0 image uses the paired Android 14
+daemon and policy changes in [`contrib/recovery-adb/`](contrib/recovery-adb/README.md)
+and displays a USB key fingerprint on the watch. DENY is the default.
 ALLOW ONCE grants a non-root shell for one connection. Reconnecting
-requires a new decision. The standard build retains the stock daemon and policy.
+requires a new decision. The default `tools/build.sh` output still retains the
+stock daemon and policy.
 
-| Area                                             | Result                                                                                                                       |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `fastboot flash recovery`                        | **Works** (unlocked unit)                                                                                                    |
-| Boot into OPWRP menu                             | **Works**                                                                                                                    |
-| 466×466 display / round clipping                 | **Works** (menu visible on hardware)                                                                                         |
-| Crown navigation and button selection            | **Works**                                                                                                                    |
-| WEAR OS reboot, bootloader, stock recovery, INFO | **Works**                                                                                                                    |
-| 120 s idle failsafe + crown cancel               | **Works**                                                                                                                    |
-| Fastbootd handoff/connection                     | **Works** (not every operation separately exercised)                                                                         |
-| ADB enumeration (`18d1:d001`)                    | **Works**                                                                                                                    |
-| `adb shell`                                      | **Broken on v0.1.0**. Shell child exits with SIGABRT (134). See the [separate test](contrib/recovery-adb/README.md). |
-| Sideload handoff / ADB connection                | **Works**                                                                                                                    |
-| Sideload package installation                    | **Not reported/tested**                                                                                                      |
-| Stock sideload UI on round screen                | **Broken UI** — text clipped on both sides                                                                                   |
-| POWER OFF on charging dock                       | **Reboots the watch** (issue)                                                                                                |
-| POWER OFF off dock                               | **Not verified**                                                                                                             |
-| `vendor_flash_recovery` restore                  | **Works** — stock recovery restored after Wear OS boot                                                                       |
-| Persistent across Wear OS boot (default)         | **No** — vendor restore reclaims recovery; optional Magisk workaround provided but untested                                  |
-| Stale AVB footer accepted on unlocked unit       | **Works**                                                                                                                    |
-| Locked bootloader                                | **Unsupported / not tested**                                                                                                 |
-| SELinux permissive test build                    | Shell still failed. Runtime mode in that build was unconfirmed. |
+| Area                                             | Result                                                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fastboot flash recovery`                        | **Works** (unlocked unit)                                                                                                                                                                                  |
+| Boot into OPWRP menu                             | **Works**                                                                                                                                                                                                  |
+| 466×466 display / round clipping                 | **Works** (menu visible on hardware)                                                                                                                                                                       |
+| Crown navigation and button selection            | **Works**                                                                                                                                                                                                  |
+| WEAR OS reboot, bootloader, stock recovery, INFO | **Works**                                                                                                                                                                                                  |
+| 120 s idle failsafe + crown cancel               | **Works**                                                                                                                                                                                                  |
+| Fastbootd handoff/connection                     | **Works** (not every operation separately exercised)                                                                                                                                                       |
+| ADB enumeration (`18d1:d001`)                    | **Works**                                                                                                                                                                                                  |
+| `adb shell`                                      | **Works in v0.2.0 authenticated image** — on-watch approval; UID 2000, `u:r:shell:s0`, Enforcing; tested on one watch and one PC. **Broken on v0.1.0 and the default source build** (stock daemon/policy). |
+| Sideload handoff / ADB connection                | **Works**                                                                                                                                                                                                  |
+| Sideload package installation                    | **Not reported/tested**                                                                                                                                                                                    |
+| Stock sideload UI on round screen                | **Broken UI** — text clipped on both sides                                                                                                                                                                 |
+| POWER OFF on charging dock                       | **Reboots the watch** (issue)                                                                                                                                                                              |
+| POWER OFF off dock                               | **Not verified**                                                                                                                                                                                           |
+| `vendor_flash_recovery` restore                  | **Works** — stock recovery restored after Wear OS boot                                                                                                                                                     |
+| Persistent across Wear OS boot (default)         | **No** — vendor restore reclaims recovery; optional Magisk workaround provided but untested                                                                                                                |
+| Stale AVB footer accepted on unlocked unit       | **Works**                                                                                                                                                                                                  |
+| Locked bootloader                                | **Unsupported / not tested**                                                                                                                                                                               |
+| SELinux permissive test build                    | Shell still failed. Runtime mode in that build was unconfirmed.                                                                                                                                            |
 
 ## Screenshots
 
@@ -187,13 +194,19 @@ The build script:
    digest is intentionally stale;
 5. runs the host simulation and regenerates screenshots.
 
-Current artifacts (not committed because `build/` is ignored):
+Release and local build artifacts (`build/` is ignored by git):
 
-- `build/opwrp-menu` — static ARM32 Android binary
-- `build/opwrp-recovery-experimental.img` — 68 MiB experimental partition image
+- `opwrp-recovery-v0.2.0.img` — 68 MiB v0.2.0 release image with authenticated ADB shell
+- `opwrp-menu` — static ARM32 Android menu binary (matches v0.2.0 image)
+- `build/release-v0.2.0/SHA256SUMS.txt` — hashes of the v0.2.0 release assets
 - `build/opwrp-disable-recovery-restore.zip` — optional test-only Magisk module (untested)
 - `build/screenshots/` — raw, round-masked and contact-sheet PNGs
-- Hashes: [`docs/SHA256SUMS.txt`](docs/SHA256SUMS.txt)
+- Release hashes: [`docs/SHA256SUMS.txt`](docs/SHA256SUMS.txt)
+
+**Note:** `./tools/build.sh` alone still packs the stock `adbd` and `sepolicy`,
+so it does not reproduce the authenticated-shell `v0.2.0` image. The paired
+Android 14 source changes and tests are in
+[`contrib/recovery-adb/`](contrib/recovery-adb/README.md).
 
 The optional persistence module is built separately:
 
@@ -329,15 +342,17 @@ docs/
   PERSISTENCE.md        persistent-recovery tutorial and untested Magisk workaround
   LIVE_CHECKS.md        read-only live checks and remaining unknowns
   QEMU_CAPTURE.md       QEMU limitations and local ARM32 capture command
-  SHA256SUMS.txt        hashes of current local build outputs
+  SHA256SUMS.txt        hashes of current release assets
 ```
 
 ## Known issues from hardware testing
 
-- **ADB shell on the stock base.** The shell child fails its context switch.
-  A.165 permits the destination domain but denies `setcurrent` for `adbd`.
-  See [the Android 14 experiment](contrib/recovery-adb/README.md) for the
-  paired authentication and policy changes tested on hardware.
+- **ADB shell depends on the image:** the v0.2.0 release image includes the
+  authenticated daemon/policy and gives a non-root shell after on-watch
+  approval (tested on one watch and one PC). The default `tools/build.sh`
+  output and v0.1.0 still use the stock daemon/policy, where the shell child
+  fails its context switch because A.165 denies `setcurrent` for `adbd`.
+  See [the Android 14 experiment](contrib/recovery-adb/README.md).
 - **Sideload UI text clipping:** ADB sideload connects, but text from the stock
   recovery UI is cut off on both sides of the round screen. This is in the stock
   recovery UI path, not the OPWRP menu renderer.

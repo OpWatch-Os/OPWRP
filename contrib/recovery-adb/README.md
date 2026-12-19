@@ -1,6 +1,6 @@
 # Authenticated ADB shell on OPWWE251 A.165
 
-**On-watch consent tested on one unlocked 46 mm watch and one PC.** The regular OPWRP build still uses the stock daemon and policy. This directory contains a source patch for Android 14 developers and offline tests. It contains no image or host keys.
+**On-watch consent tested on one unlocked 46 mm watch and one PC.** The regular OPWRP `tools/build.sh` output still uses the stock daemon and policy. The tested prebuilt image is published as `opwrp-recovery-v0.2.0.img` in the [OPWRP v0.2.0 release](https://github.com/OpWatch-Os/OPWRP/releases/tag/v0.2.0). This directory contains the paired source patch for Android 14 developers and offline tests; it contains no image or host keys.
 
 ## What was measured
 
@@ -8,10 +8,10 @@ The stock, v0.1.0 and permissive-test ramdisks all contained the same `adbd`, `s
 
 In the [Android 14 shell child](https://android.googlesource.com/platform/packages/modules/adb/+/0c88a54d6300ddc98f27bfc3ade96190b53b7c86/daemon/shell_service.cpp#371), a failed context change hits a fatal log before exec. The [5.15 kernel](https://android.googlesource.com/kernel/common/+/refs/tags/android13-5.15-2024-01_r7/security/selinux/hooks.c#6542) checks the right to set the current context separately from permission to enter the target domain. [Android 14 policy](https://android.googlesource.com/platform/system/sepolicy/+/7595d4f4c36d27150d247701f3f87fb512b68d18/private/adbd.te#10) normally gates the former on build variant.
 
-| libsepol query | A.165 stock | Experimental |
-|---|---|---|
-| adbd self, process setcurrent | denied | allowed |
-| adbd to shell, process dyntransition | allowed | allowed |
+| libsepol query                       | A.165 stock | Experimental |
+| ------------------------------------ | ----------- | ------------ |
+| adbd self, process setcurrent        | denied      | allowed      |
+| adbd to shell, process dyntransition | allowed     | allowed      |
 
 The device test used a source-built 32-bit daemon and the watch's A.165 recovery libraries. The compiled recovery policy stayed at version 30. The normalized policy comparison showed one added permission and no new destination domain. The first prototype used a PC-specific public key. The current build contains no host keys.
 
@@ -44,10 +44,10 @@ The regular OPWRP packer reuses the supplied base. The tested image combines thi
 
 ## Revisions and offline tests
 
-| Android source | Revision |
-|---|---|
+| Android source                | Revision                                   |
+| ----------------------------- | ------------------------------------------ |
 | platform/packages/modules/adb | `0c88a54d6300ddc98f27bfc3ade96190b53b7c86` |
-| platform/system/sepolicy | `7595d4f4c36d27150d247701f3f87fb512b68d18` |
+| platform/system/sepolicy      | `7595d4f4c36d27150d247701f3f87fb512b68d18` |
 
 The on-watch build was cross-compiled with NDK r28c for armv7a, API 34. This was a targeted component build using the A.165 base. A full Soong product build has not been run. `base.sha256` records the seven source files before the changes.
 
